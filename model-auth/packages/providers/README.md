@@ -6,7 +6,7 @@ Requires Node.js 22.12 or later.
 
 ## Anthropic API key
 
-`createAnthropicAdapter(host)` describes API-key authentication. `createAnthropicApiFetch(apiKey, fetchImpl?)` binds a Claude Console API key to requests for the Anthropic API origin. `normalizeAnthropicRequestUsage(value)` parses token counts from a Messages response; it does not report account quota.
+`createAnthropicAdapter(host)` describes API-key authentication. `createAnthropicApiFetch(apiKey, fetchImpl?)` binds a Claude Console API key to requests for the Anthropic API origin. `normalizeAnthropicRequestUsage(value)` returns the token counts reported in a single Messages response.
 
 Import these functions from `@model-auth/providers/anthropic`.
 
