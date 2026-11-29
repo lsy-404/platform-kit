@@ -178,6 +178,7 @@ function record(value: unknown): Json {
 
 function numberValue(...values: unknown[]): number | null {
   for (const value of values) {
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) continue;
     const parsed = typeof value === "number" ? value : Number(value);
     if (Number.isFinite(parsed)) return parsed;
   }
@@ -196,8 +197,8 @@ function timestamp(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function percent(value: unknown): number | null {
-  const parsed = numberValue(value);
+function percent(...values: unknown[]): number | null {
+  const parsed = numberValue(...values);
   return parsed === null ? null : Math.max(0, Math.min(100, parsed));
 }
 
@@ -206,7 +207,7 @@ type WindowTarget = Pick<ProviderUsageWindowInput, "scope" | "modelFamilies" | "
 export function parseUsageWindow(id: string, label: string, value: unknown, target: WindowTarget = {}, secondsHint?: number): ProviderUsageWindow | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = record(value);
-  const usedPercent = percent(row.used_percent ?? row.usedPercent ?? row.utilization ?? row.used_percentage ?? row.usedPercentage ?? row.percent);
+  const usedPercent = percent(row.used_percent, row.usedPercent, row.utilization, row.used_percentage, row.usedPercentage, row.percent);
   const used = numberValue(row.used, row.consumed);
   const limit = numberValue(row.limit, row.max);
   const remaining = numberValue(row.remaining, row.remain);
