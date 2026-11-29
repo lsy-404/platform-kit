@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGrokAdapter, createCredentialMetadata } from "../../model-auth/packages/core/src/index.js";
 import { parseGrokBilling } from "../../model-auth/packages/providers/src/grok.js";
-import { normalizeModelFamilyId, parseAnthropicUsage, parseCodexUsage, usageSnapshot, usageWindow } from "../../model-auth/packages/providers/src/usage.js";
+import { normalizeModelFamilyId, parseCodexUsage, usageSnapshot, usageWindow } from "../../model-auth/packages/providers/src/usage.js";
 
 const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
@@ -15,22 +15,6 @@ describe("structured usage windows", () => {
 
   it("normalizes model family ids", () => {
     expect(normalizeModelFamilyId(" Alpha-5.3 Fast_Spark ")).toBe("alpha-5.3-fast-spark");
-  });
-
-  it("marks Anthropic windows by scope and family and keeps absent usage explicit", () => {
-    const parsed = parseAnthropicUsage({
-      five_hour: { utilization: 30, resets_at: "2030-02-03T04:05:06Z" },
-      seven_day: { utilization: 100, locked_reason: "limit" },
-      seven_day_opus: { utilization: 55 },
-      seven_day_sonnet: {},
-      seven_day_oauth_apps: null,
-    });
-    const byId = Object.fromEntries(parsed.windows.map(window => [window.id, window]));
-    expect(byId.five_hour).toMatchObject({ scope: "account", modelFamilies: [], status: "known", usedRatio: 0.3 });
-    expect(byId.seven_day).toMatchObject({ scope: "account", status: "exhausted", usedRatio: 1 });
-    expect(byId.seven_day_opus).toMatchObject({ scope: "model-family", modelFamilies: ["opus"], status: "known", usedRatio: 0.55 });
-    expect(byId.seven_day_sonnet).toMatchObject({ scope: "model-family", modelFamilies: ["sonnet"], status: "unknown", usedRatio: null, usedPercent: null });
-    expect(byId.seven_day_oauth_apps).toBeUndefined();
   });
 
   it("marks Codex account windows and per-model additional limits", () => {

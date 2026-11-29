@@ -13,7 +13,7 @@
     "test:appearance": "node --test --test-concurrency=1 test/appearance-*.browser.mjs test/appearance-*.unit.mjs",
     "test": "vitest run && pnpm --dir model-auth test",
     "check": "pnpm --dir model-auth install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build",
-    "pack:release": "node scripts/pack-release.mjs"
+    "pack:release": "pnpm --dir model-auth run build && node scripts/pack-release.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

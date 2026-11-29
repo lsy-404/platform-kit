@@ -41,8 +41,6 @@ export interface BrowserOAuthConfiguration {
   readonly callbackPath: string;
   readonly scope: string;
   readonly extraAuthorize?: Readonly<Record<string, string>>;
-  readonly sendStateToToken?: boolean;
-  readonly tokenEncoding: "form" | "json";
   readonly accountIdFromAccess?: (access: string, idToken?: string) => string | undefined;
 }
 
@@ -85,7 +83,6 @@ export async function authorizeBrowserOAuth(
     ensureNotAborted(signal, timeoutController.signal);
     const token = await requestToken(config, {
       grant_type: "authorization_code", client_id: config.clientId, code, code_verifier: verifier, redirect_uri: config.redirectUri,
-      ...(config.sendStateToToken ? { state } : {}),
     }, options.fetchImpl ?? fetch, signal, timeoutController.signal);
     return token;
   } finally {
@@ -125,8 +122,8 @@ async function requestToken(
     try {
       response = await fetchImpl(config.tokenUrl, {
         method: "POST", redirect: "error", signal: requestSignal,
-        headers: { accept: "application/json", "content-type": config.tokenEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json" },
-        body: config.tokenEncoding === "form" ? new URLSearchParams(form) : JSON.stringify(form),
+        headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(form),
       });
     } catch {
       ensureNotAborted(signal, timeoutSignal, tokenTimeout.signal);

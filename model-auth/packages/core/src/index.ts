@@ -1,4 +1,4 @@
-export const MODEL_AUTH_VERSION = "0.6.1";
+export const MODEL_AUTH_VERSION = "0.13.0";
 
 export type AuthMethod = "oauth" | "api-key";
 export type ProviderAuthType = "oauth" | "api_key";
@@ -1493,18 +1493,11 @@ export function createUsageGate(policy: UsageGatePolicy): UsageGate {
   };
 }
 
-/** Numeric multiplier encoded in a tier name such as "default_claude_max_5x". */
+/** Numeric multiplier encoded in a tier name such as "pro_5x". */
 export function planMultiplierFromTier(tier: unknown): number | null {
   if (typeof tier !== "string") return null;
   const match = /(?:^|[^a-z0-9])(\d{1,3})x(?:$|[^a-z0-9])/i.exec(tier);
   return match ? Number(match[1]) : null;
-}
-
-/** Anthropic reports Ultra (formerly Max 20x) as subscriptionType "max" with the max_20x tier; Ultra is 10x Pro weekly usage. */
-export function normalizeAnthropicPlan(subscriptionType: unknown, tier: unknown): { plan: string | null; multiplier: number | null } {
-  const plan = typeof subscriptionType === "string" && subscriptionType.trim() ? subscriptionType.trim() : null;
-  if (plan?.toLowerCase() === "max" && typeof tier === "string" && /(?:^|_)max_20x$/i.test(tier.trim())) return { plan: "ultra", multiplier: 10 };
-  return { plan, multiplier: planMultiplierFromTier(tier) };
 }
 
 const CODEX_PLAN_ALIASES: Readonly<Record<string, { plan: string; multiplier: number | null }>> = {
@@ -1582,7 +1575,6 @@ const BASE_OAUTH_FIELDS: OAuthFieldMap = {
 };
 
 const OAUTH_FIELD_OVERRIDES: Readonly<Record<string, Partial<OAuthFieldMap>>> = {
-  anthropic: { organization: ["organizationName", "organizationId", "organization_id"], plan: ["subscriptionType"] },
   "openai-codex": { account: ["email", "accountEmail"], plan: ["planType", "plan_type", "plan"] },
   "github-copilot": { account: ["login", "username", "email"], organization: ["enterpriseUrl", "organization"] },
 };
@@ -1638,11 +1630,7 @@ export function describeOAuthCredential(provider: string, credential: unknown, n
     if (normalized.multiplier !== null) planMultiplier = normalized.multiplier;
   }
   const tier = pick(fields.tier) as string | undefined;
-  if (provider === "anthropic") {
-    const normalized = normalizeAnthropicPlan(plan, tier);
-    plan = normalized.plan ?? undefined;
-    if (normalized.multiplier !== null) planMultiplier = normalized.multiplier;
-  } else if (planMultiplier === undefined && tier) {
+  if (planMultiplier === undefined && tier) {
     const fromTier = planMultiplierFromTier(tier);
     if (fromTier !== null) planMultiplier = fromTier;
   }
@@ -1699,14 +1687,6 @@ export const OPENAI_CAPABILITY_DESCRIPTOR: ProviderCapabilityDescriptor = {
   models: [],
 };
 
-export const ANTHROPIC_CAPABILITY_DESCRIPTOR: ProviderCapabilityDescriptor = {
-  providerId: "anthropic",
-  displayName: "Anthropic",
-  authMethods: ["oauth"],
-  defaultModelId: "",
-  models: [],
-};
-
 export const WORKBUDDY_CAPABILITY_DESCRIPTOR: ProviderCapabilityDescriptor = {
   providerId: "workbuddy",
   displayName: "WorkBuddy",
@@ -1731,7 +1711,8 @@ export const GROK_CAPABILITY_DESCRIPTOR: ProviderCapabilityDescriptor = {
   models: [],
 };
 
-function adapter(capability: ProviderCapabilityDescriptor, host: ProviderAdapterHost): ProviderAdapter {
+export function createProviderAdapter(descriptor: ProviderCapabilityDescriptor, host: ProviderAdapterHost): ProviderAdapter {
+  const capability = capabilityWithHostOverride(descriptor, host.capability);
   const delegated: ProviderAdapterHost = {
     authorize: async (context) => validateAdapterCredential(capability, await host.authorize(context)),
     remove: (credentialId) => host.remove(credentialId),
@@ -1915,21 +1896,17 @@ function capabilityWithHostOverride(capability: ProviderCapabilityDescriptor, ov
 }
 
 export function createWorkBuddyAdapter(host: ProviderAdapterHost): ProviderAdapter {
-  return adapter(capabilityWithHostOverride(WORKBUDDY_CAPABILITY_DESCRIPTOR, host.capability), host);
+  return createProviderAdapter(WORKBUDDY_CAPABILITY_DESCRIPTOR, host);
 }
 
 export function createTraeAdapter(host: ProviderAdapterHost): ProviderAdapter {
-  return adapter(capabilityWithHostOverride(TRAE_CAPABILITY_DESCRIPTOR, host.capability), host);
+  return createProviderAdapter(TRAE_CAPABILITY_DESCRIPTOR, host);
 }
 
 export function createOpenAIAdapter(host: ProviderAdapterHost): ProviderAdapter {
-  return adapter(capabilityWithHostOverride(OPENAI_CAPABILITY_DESCRIPTOR, host.capability), host);
-}
-
-export function createAnthropicAdapter(host: ProviderAdapterHost): ProviderAdapter {
-  return adapter(capabilityWithHostOverride(ANTHROPIC_CAPABILITY_DESCRIPTOR, host.capability), host);
+  return createProviderAdapter(OPENAI_CAPABILITY_DESCRIPTOR, host);
 }
 
 export function createGrokAdapter(host: ProviderAdapterHost): ProviderAdapter {
-  return adapter(capabilityWithHostOverride(GROK_CAPABILITY_DESCRIPTOR, host.capability), host);
+  return createProviderAdapter(GROK_CAPABILITY_DESCRIPTOR, host);
 }

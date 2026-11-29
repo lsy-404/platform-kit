@@ -9,7 +9,7 @@ import {
   queryGrokUsage,
   type GrokOAuthCredential,
 } from "../../model-auth/packages/providers/src/grok.js";
-import { parseAnthropicUsage, parseCodexUsage, queryAnthropicUsage, queryCodexUsage, queryProviderUsage, usageWindow } from "../../model-auth/packages/providers/src/usage.js";
+import { parseCodexUsage, queryCodexUsage, queryProviderUsage, usageWindow } from "../../model-auth/packages/providers/src/usage.js";
 
 vi.mock("../../model-auth/packages/providers/src/client-versions.js", async importOriginal => {
   const actual = await importOriginal<typeof import("../../model-auth/packages/providers/src/client-versions.js")>();
@@ -48,7 +48,7 @@ describe("provider usage adapters", () => {
     expect(calls[0]?.body).toContain("code_verifier=");
   });
 
-  it("parses the IRIS Codex and Anthropic quota shapes into shared non-secret data", () => {
+  it("parses the IRIS Codex quota shapes into shared non-secret data", () => {
     const codex = parseCodexUsage({ plan_type: "pro", plan_multiplier: 5, rate_limit: {
       primary_window: { used_percent: 42, reset_at: 2_000_000_000 },
       secondary_window: { used_percent: 10, window_seconds: 604_800 },
@@ -59,13 +59,9 @@ describe("provider usage adapters", () => {
     expect(codex.windows.map(window => window.remainingPercent)).toEqual([58, 90]);
     expect(codex.balance).toEqual({ amount: 12.5, unit: "credits" });
 
-    const anthropic = parseAnthropicUsage({ subscription_type: "max", five_hour: { utilization: 120, resets_at: "2030-02-03T04:05:06Z" } });
-    expect(anthropic.plan).toBe("max");
-    expect(anthropic.windows[0]).toMatchObject({ id: "five_hour", usedPercent: 100, remainingPercent: 0, resetAt: Date.parse("2030-02-03T04:05:06Z") });
-    expect(JSON.stringify(anthropic)).not.toMatch(/access|refresh|token|secret/i);
   });
 
-  it("provides the IRIS Codex and Anthropic OAuth remaining-query calls", async () => {
+  it("provides the IRIS Codex OAuth remaining-query calls", async () => {
     const codex = await queryCodexUsage({ access: "codex-access", accountId: "provider-account" }, {
       fetchImpl: async (_url, init) => {
         expect(new Headers(init?.headers).get("authorization")).toBe("Bearer codex-access");
@@ -75,18 +71,6 @@ describe("provider usage adapters", () => {
     });
     expect(codex.windows[0]).toMatchObject({ id: "primary", usedPercent: 9 });
 
-    const anthropic = await queryAnthropicUsage({ access: "anthropic-access", accountId: "org-query", billingInterval: "year", subscriptionRenewsAt: Date.parse("2030-01-01") }, {
-      fetchImpl: async (url, init) => {
-        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer anthropic-access");
-        if (String(url).endsWith("/usage")) return new Response(JSON.stringify({ five_hour: { utilization: 13 } }));
-        if (String(url).endsWith("/profile")) return new Response(JSON.stringify({ organization_id: "org-query", organization_type: "anthropic_max" }));
-        throw new Error(`Unexpected Anthropic OAuth endpoint: ${String(url)}`);
-      },
-    });
-    expect(anthropic).toMatchObject({ plan: "max", identity: "org-query" });
-    expect(anthropic).not.toHaveProperty("billingInterval");
-    expect(anthropic).not.toHaveProperty("subscriptionRenewsAt");
-    expect(anthropic.metadataError).toBeNull();
 
     const shared = await queryProviderUsage("openai-codex", { access: "codex-access", accountId: "provider-account" }, {
       credentialId: "host-credential", fetchImpl: async () => new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 1 } } })),

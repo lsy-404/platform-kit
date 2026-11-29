@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:packages": "node ../test/model-auth/package-consumer.mjs",
-    "pack": "pnpm --dir packages/core pack --pack-destination ../../release && pnpm --dir packages/providers pack --pack-destination ../../release && pnpm --dir packages/vue pack --pack-destination ../../release",
+    "pack": "pnpm run build && pnpm --dir packages/core pack --pack-destination ../../release && pnpm --dir packages/providers pack --pack-destination ../../release && pnpm --dir packages/vue pack --pack-destination ../../release",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {

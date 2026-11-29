@@ -3,12 +3,6 @@ import { ModelAuthDialog } from "./src/index";
 import type { AddApiKeyPayload, CyberAccessProgram, ModelAuthProvider, Theme } from "./src/types";
 
 const initial: ModelAuthProvider[] = [
-  { id: "anthropic", name: "Anthropic", description: "连接已有账号，或使用平台 API Key。", available: true,
-    authMethods: ["oauth", "api-key"], models: ["model-standard", "model-fast"],
-    oauthCredentials: [
-      { id: "account-a", label: "主账号", enabled: true, healthy: true, secret: "demo-oauth-token-a" },
-      { id: "account-b", label: "备用账号", enabled: false, healthy: true },
-    ], apiKeyCredentials: [] },
   { id: "openai", name: "OpenAI", description: "使用平台 API Key 连接模型。", available: true,
     authMethods: ["api-key"], cyberAccessPrograms: ["standard", "daybreak_blue", "daybreak_red"], models: ["gpt-6-sol"], apiKeyCredentials: [] },
   { id: "openai-codex", name: "Codex", description: "通过 ChatGPT 账号连接标准或 Daybreak 模型。", available: true,

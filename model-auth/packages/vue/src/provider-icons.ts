@@ -6,7 +6,6 @@ const files = import.meta.glob(
     "../node_modules/@lobehub/icons-static-svg/icons/azure-color.svg",
     "../node_modules/@lobehub/icons-static-svg/icons/bedrock-color.svg",
     "../node_modules/@lobehub/icons-static-svg/icons/cerebras-color.svg",
-    "../node_modules/@lobehub/icons-static-svg/icons/claude-color.svg",
     "../node_modules/@lobehub/icons-static-svg/icons/cloudflare-color.svg",
     "../node_modules/@lobehub/icons-static-svg/icons/codebuddy-color.svg",
     "../node_modules/@lobehub/icons-static-svg/icons/codex-color.svg",
@@ -42,7 +41,6 @@ const files = import.meta.glob(
 ) as Record<string, string>;
 
 const ICON_FILES: Record<string, string> = {
-  "anthropic": "claude-color",
   "openai": "openai",
   "openai-codex": "codex-color",
   "github-copilot": "githubcopilot",

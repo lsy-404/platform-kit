@@ -27,6 +27,10 @@ Only a fresh, high-reliability window explicitly marked `exhausted` excludes a c
 
 Provider authentication uses the providers package in the trusted host. API-key validation, secret storage, request transport, and browser/session control remain host responsibilities. See the local integration guides for adapter boundaries.
 
+## External providers
+
+Use `createProviderAdapter(descriptor, host)` to attach a provider implemented by your host or another package. Pass its `ProviderCapabilityDescriptor` with a stable provider ID, supported auth methods and model IDs. Pass a `ProviderAdapterHost` with authorization and credential removal callbacks, plus any refresh, request, stream or usage callbacks the provider supports. The returned `ProviderAdapter` applies the same credential and usage validation as the built-in factories. Use the descriptor's provider ID in `CredentialRouter` and any runtime catalog binding.
+
 ## Usage reliability and credential views
 
 `classifyUsageHttp`, `usageRemedy` and `mergeUsageReading` classify usage failures, choose a remedy (`reauth` or `retry`) and serve the last good reading as `stale`. `acceptsRenewal` and `createRefreshGate` give hosts a compare-and-set rule and single-flight refresh for OAuth renewal, with `OAUTH_TOMBSTONE` marking removed credentials. `describeOAuthCredential(provider, credential)` returns a read-only view (account, organization, plan, multiplier, expiry times, scopes, status) that never contains token values; unmapped fields are omitted.

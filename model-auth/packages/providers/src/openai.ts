@@ -13,7 +13,6 @@ const OPENAI_CONFIG = {
   callbackPath: "/auth/callback",
   scope: "openid profile email offline_access",
   extraAuthorize: { id_token_add_organizations: "true", codex_cli_simplified_flow: "true", originator: CODEX_ORIGINATOR },
-  tokenEncoding: "form" as const,
   accountIdFromAccess(access: string, idToken?: string): string | undefined {
     for (const token of [idToken, access]) {
       if (!token) continue;

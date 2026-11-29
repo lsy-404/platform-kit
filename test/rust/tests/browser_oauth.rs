@@ -39,27 +39,6 @@ fn openai_refresh_preserves_rotated_secret_and_account() {
 }
 
 #[test]
-fn anthropic_refresh_accepts_a_rotated_secret() {
-    let current = Credential {
-        access: String::new(),
-        refresh: "old".into(),
-        expires_at: 0,
-        account_id: None,
-    };
-    let refreshed = refresh(
-        Provider::Anthropic,
-        &current,
-        &Fixture {
-            response:
-                r#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":1800}"#
-                    .into(),
-        },
-    )
-    .unwrap();
-    assert_eq!(refreshed.refresh, "new-refresh");
-}
-
-#[test]
 fn openai_requires_an_account_id() {
     let error = parse_token_response(
         Provider::OpenAi,
@@ -147,116 +126,90 @@ fn callback_request(port: u16, request: &str, fragmented: bool) -> String {
 }
 
 #[test]
-fn both_browser_flows_exchange_correlated_codes_after_fragmented_callbacks() {
+fn browser_flow_exchanges_correlated_codes_after_fragmented_callbacks() {
     let _guard = AUTHORIZATION.lock().unwrap();
-    for provider in [Provider::OpenAi, Provider::Anthropic] {
-        let transport = InspectTransport {
-            response: format!(
-                r#"{{"access_token":"{}","refresh_token":"renewable","expires_in":120}}"#,
-                openai_jwt("account")
-            ),
-            requests: Mutex::new(Vec::new()),
-        };
-        let opened = Mutex::new(None);
-        let browser = Mutex::new(None);
-        let credential = authorize(
-            provider,
-            &transport,
-            |value| {
-                let url = Url::parse(value).unwrap();
-                let params: std::collections::HashMap<_, _> =
-                    url.query_pairs().into_owned().collect();
-                let redirect = Url::parse(&params["redirect_uri"]).unwrap();
-                let port = redirect.port().unwrap();
-                assert_eq!(
+    let transport = InspectTransport {
+        response: format!(
+            r#"{{"access_token":"{}","refresh_token":"renewable","expires_in":120}}"#,
+            openai_jwt("account")
+        ),
+        requests: Mutex::new(Vec::new()),
+    };
+    let opened = Mutex::new(None);
+    let browser = Mutex::new(None);
+    let credential = authorize(
+        Provider::OpenAi,
+        &transport,
+        |value| {
+            let url = Url::parse(value).unwrap();
+            let params: std::collections::HashMap<_, _> =
+                url.query_pairs().into_owned().collect();
+            let redirect = Url::parse(&params["redirect_uri"]).unwrap();
+            let port = redirect.port().unwrap();
+            assert_eq!(port, 1455);
+            let target = format!(
+                "{}?code=wire-code&state={}",
+                redirect.path(),
+                params["state"]
+            );
+            *opened.lock().unwrap() = Some(params);
+            *browser.lock().unwrap() = Some(std::thread::spawn(move || {
+                let response = callback_request(
                     port,
-                    if provider == Provider::OpenAi {
-                        1455
-                    } else {
-                        53692
-                    }
+                    &format!("GET {target} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"),
+                    true,
                 );
-                let target = format!(
-                    "{}?code=wire-code&state={}",
-                    redirect.path(),
-                    params["state"]
-                );
-                *opened.lock().unwrap() = Some(params);
-                *browser.lock().unwrap() = Some(std::thread::spawn(move || {
-                    let response = callback_request(
-                        port,
-                        &format!("GET {target} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"),
-                        true,
-                    );
-                    assert!(response.starts_with("HTTP/1.1 200"));
-                }));
-                Ok(())
-            },
-            || false,
-            Duration::from_secs(2),
-        )
-        .unwrap();
-        browser.into_inner().unwrap().unwrap().join().unwrap();
-        let params = opened.into_inner().unwrap().unwrap();
-        let requests = transport.requests.lock().unwrap();
-        assert_eq!(requests.len(), 1);
-        let (_, content_type, body) = &requests[0];
-        let fields: std::collections::HashMap<String, String> = if provider == Provider::OpenAi {
-            assert_eq!(content_type, "application/x-www-form-urlencoded");
-            url::form_urlencoded::parse(body.as_bytes())
-                .into_owned()
-                .collect()
-        } else {
-            assert_eq!(content_type, "application/json");
-            serde_json::from_str(body).unwrap()
-        };
-        assert_eq!(fields["code"], "wire-code");
-        assert_eq!(
-            URL_SAFE_NO_PAD.encode(Sha256::digest(fields["code_verifier"].as_bytes())),
-            params["code_challenge"]
-        );
-        if provider == Provider::Anthropic {
-            assert_eq!(fields["state"], params["state"]);
-        }
-        assert!(
-            credential.expires_at
-                > std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_millis() as i64
-        );
-        TcpListener::bind((
-            "127.0.0.1",
-            if provider == Provider::OpenAi {
-                1455
-            } else {
-                53692
-            },
-        ))
-        .unwrap();
-    }
+                assert!(response.starts_with("HTTP/1.1 200"));
+            }));
+            Ok(())
+        },
+        || false,
+        Duration::from_secs(2),
+    )
+    .unwrap();
+    browser.into_inner().unwrap().unwrap().join().unwrap();
+    let params = opened.into_inner().unwrap().unwrap();
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    let (_, content_type, body) = &requests[0];
+    assert_eq!(content_type, "application/x-www-form-urlencoded");
+    let fields: std::collections::HashMap<String, String> =
+        url::form_urlencoded::parse(body.as_bytes()).into_owned().collect();
+    assert_eq!(fields["code"], "wire-code");
+    assert_eq!(
+        URL_SAFE_NO_PAD.encode(Sha256::digest(fields["code_verifier"].as_bytes())),
+        params["code_challenge"]
+    );
+    assert!(
+        credential.expires_at
+            > std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as i64
+    );
+    TcpListener::bind(("127.0.0.1", 1455)).unwrap();
 }
 
 #[test]
 fn callback_rejects_wrong_method_host_state_and_duplicate_codes() {
     let _guard = AUTHORIZATION.lock().unwrap();
     let browser = Mutex::new(None);
-    authorize(Provider::Anthropic, &Fixture { response: r#"{"access_token":"access","refresh_token":"refresh","expires_in":3600}"#.into() }, |value| {
+    authorize(Provider::OpenAi, &Fixture { response: format!(r#"{{"access_token":"{}","refresh_token":"refresh","expires_in":3600}}"#, openai_jwt("account")) }, |value| {
         let url = Url::parse(value).unwrap();
         let state = url.query_pairs().find(|(k, _)| k == "state").unwrap().1.into_owned();
         *browser.lock().unwrap() = Some(std::thread::spawn(move || {
-            let port = 53692;
+            let port = 1455;
             for (method, host, query) in [
-                ("POST", "localhost:53692", format!("code=code&state={state}")),
+                ("POST", "localhost:1455", format!("code=code&state={state}")),
                 ("GET", "untrusted.test", format!("code=code&state={state}")),
-                ("GET", "localhost:53692", "code=code&state=wrong".into()),
-                ("GET", "localhost:53692", format!("code=code&state={state}&state={state}")),
-                ("GET", "localhost:53692", format!("code=code&code=second&state={state}")),
+                ("GET", "localhost:1455", "code=code&state=wrong".into()),
+                ("GET", "localhost:1455", format!("code=code&state={state}&state={state}")),
+                ("GET", "localhost:1455", format!("code=code&code=second&state={state}")),
             ] {
-                let response = callback_request(port, &format!("{method} /callback?{query} HTTP/1.1\r\nHost: {host}\r\n\r\n"), false);
+                let response = callback_request(port, &format!("{method} /auth/callback?{query} HTTP/1.1\r\nHost: {host}\r\n\r\n"), false);
                 assert!(response.starts_with("HTTP/1.1 400"));
             }
-            assert!(callback_request(port, &format!("GET /callback?code=accepted&state={state} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"), false).starts_with("HTTP/1.1 200"));
+            assert!(callback_request(port, &format!("GET /auth/callback?code=accepted&state={state} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"), false).starts_with("HTTP/1.1 200"));
         }));
         Ok(())
     }, || false, Duration::from_secs(2)).unwrap();
@@ -338,16 +291,16 @@ fn malformed_rotated_tokens_are_rejected_and_short_lifetimes_stay_usable() {
         access: "a".into(),
         refresh: "old".into(),
         expires_at: 0,
-        account_id: None,
+        account_id: Some("account".into()),
     };
     for token in [r#"""#, "null", "123", r#""contains space""#] {
         let body = format!(r#"{{"access_token":"new","refresh_token":{token},"expires_in":120}}"#);
-        assert!(parse_token_response(Provider::Anthropic, &body, Some(&previous), 1000).is_err());
+        assert!(parse_token_response(Provider::OpenAi, &body, Some(&previous), 1000).is_err());
     }
     let next = parse_token_response(
-        Provider::Anthropic,
+        Provider::OpenAi,
         r#"{"access_token":"a","refresh_token":"r","expires_in":120}"#,
-        None,
+        Some(&previous),
         1000,
     )
     .unwrap();

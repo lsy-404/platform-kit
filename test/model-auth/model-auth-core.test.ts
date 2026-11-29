@@ -4,7 +4,6 @@ import {
   CredentialRouter,
   createCredentialMetadata,
   createOpenAIAdapter,
-  createAnthropicAdapter,
   createTraeAdapter,
   createGrokAdapter,
   createWorkBuddyAdapter,
@@ -117,7 +116,6 @@ describe("model-auth core", () => {
 
   it.each([
     ["openai-codex", createOpenAIAdapter],
-    ["anthropic", createAnthropicAdapter],
   ] as const)("validates %s host credentials before exposing metadata", async (providerId, createAdapter) => {
     const credential = createCredentialMetadata({ id: "account", providerId, authMethod: "oauth", modelIds: ["model"] });
     const adapter = createAdapter({

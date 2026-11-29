@@ -37,7 +37,7 @@ describe("model auth control icons", () => {
   });
 
   it("embeds a raster image only for the Ollama providers", () => {
-    const ids = ["ollama", "ollama-cloud", "opencode", "opencode-go", "openai", "anthropic", "github-copilot", "google", "mistral", "deepseek"];
+    const ids = ["ollama", "ollama-cloud", "opencode", "opencode-go", "openai", "github-copilot", "google", "mistral", "deepseek"];
     expect(ids.filter(id => builtinProviderIcon(id)?.includes("data:image"))).toEqual(["ollama", "ollama-cloud"]);
   });
 

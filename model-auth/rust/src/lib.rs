@@ -6,17 +6,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
 use base64::Engine;
-use serde_json::{json, Value};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use url::Url;
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
-const ANTHROPIC_AUTHORIZE_URL: &str = "https://claude.ai/oauth/authorize";
-const ANTHROPIC_TOKEN_URL: &str = "https://platform.claude.com/v1/oauth/token";
-const ANTHROPIC_CLIENT_ID_B64: &str = "OWQxYzI1MGEtZTYxYi00NGQ5LTg4ZWQtNTk0NGQxOTYyZjVl";
-const ANTHROPIC_REDIRECT_URI: &str = "http://localhost:53692/callback";
-const ANTHROPIC_SCOPE: &str = "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload";
 const OPENAI_AUTHORIZE_URL: &str = "https://auth.openai.com/oauth/authorize";
 const OPENAI_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
 const OPENAI_CLIENT_ID_B64: &str = "YXBwX0VNb2FtRUVaNzNmMENrWGFYcDdocmFubg==";
@@ -28,7 +23,6 @@ const RESPONSE_LIMIT: usize = 128 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     OpenAi,
-    Anthropic,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -176,14 +170,6 @@ struct Config {
 impl Config {
     fn for_provider(provider: Provider) -> Self {
         match provider {
-            Provider::Anthropic => Self {
-                authorize_url: ANTHROPIC_AUTHORIZE_URL,
-                token_url: ANTHROPIC_TOKEN_URL,
-                client_id_b64: ANTHROPIC_CLIENT_ID_B64,
-                redirect_uri: ANTHROPIC_REDIRECT_URI,
-                callback_path: "/callback",
-                scope: ANTHROPIC_SCOPE,
-            },
             Provider::OpenAi => Self {
                 authorize_url: OPENAI_AUTHORIZE_URL,
                 token_url: OPENAI_TOKEN_URL,
@@ -235,7 +221,7 @@ pub fn authorize(
     listener
         .set_nonblocking(true)
         .map_err(|error| Error::new(format!("Cannot configure OAuth callback: {error}")))?;
-    let url = authorization_url(provider, &config, &pkce_challenge(&verifier), &state)?;
+    let url = authorization_url(&config, &pkce_challenge(&verifier), &state)?;
     if is_cancelled() {
         return Err(Error::new("Browser OAuth authorization was cancelled."));
     }
@@ -248,7 +234,6 @@ pub fn authorize(
         &config,
         &code,
         &verifier,
-        &state,
         transport,
         deadline,
         &is_cancelled,
@@ -268,19 +253,15 @@ pub fn refresh(
     }
     let config = Config::for_provider(provider);
     let client_id = config.client_id()?;
-    let body = match provider {
-        Provider::Anthropic => json!({"grant_type":"refresh_token","client_id":client_id,"refresh_token":current.refresh}).to_string(),
-        Provider::OpenAi => form(&[("grant_type", "refresh_token"), ("client_id", &client_id), ("refresh_token", &current.refresh)]),
-    };
-    let content_type = if provider == Provider::Anthropic {
-        "application/json"
-    } else {
-        "application/x-www-form-urlencoded"
-    };
+    let body = form(&[
+        ("grant_type", "refresh_token"),
+        ("client_id", &client_id),
+        ("refresh_token", &current.refresh),
+    ]);
     let response = Zeroizing::new(transport.send(
         TokenRequest {
             url: config.token_url.into(),
-            content_type,
+            content_type: "application/x-www-form-urlencoded",
             body,
             timeout: Duration::from_secs(30),
         },
@@ -294,26 +275,23 @@ fn exchange_code(
     config: &Config,
     code: &str,
     verifier: &str,
-    state: &str,
     transport: &dyn TokenTransport,
     deadline: Instant,
     is_cancelled: &dyn Fn() -> bool,
 ) -> Result<Credential, Error> {
     let client_id = config.client_id()?;
-    let body = match provider {
-        Provider::Anthropic => json!({"grant_type":"authorization_code","client_id":client_id,"code":code,"state":state,"redirect_uri":config.redirect_uri,"code_verifier":verifier}).to_string(),
-        Provider::OpenAi => form(&[("grant_type", "authorization_code"), ("client_id", &client_id), ("code", code), ("code_verifier", verifier), ("redirect_uri", config.redirect_uri)]),
-    };
-    let content_type = if provider == Provider::Anthropic {
-        "application/json"
-    } else {
-        "application/x-www-form-urlencoded"
-    };
+    let body = form(&[
+        ("grant_type", "authorization_code"),
+        ("client_id", &client_id),
+        ("code", code),
+        ("code_verifier", verifier),
+        ("redirect_uri", config.redirect_uri),
+    ]);
     let response = Zeroizing::new(
         transport.send(
             TokenRequest {
                 url: config.token_url.into(),
-                content_type,
+                content_type: "application/x-www-form-urlencoded",
                 body,
                 timeout: deadline
                     .saturating_duration_since(Instant::now())
@@ -326,7 +304,7 @@ fn exchange_code(
 }
 
 pub fn parse_token_response(
-    provider: Provider,
+    _provider: Provider,
     body: &str,
     previous: Option<&Credential>,
     now: i64,
@@ -368,12 +346,9 @@ pub fn parse_token_response(
             "OAuth service did not return a complete renewable credential.",
         ));
     }
-    let account_id = match provider {
-        Provider::OpenAi => jwt_account_id(&access)
-            .or_else(|| previous.and_then(|credential| credential.account_id.clone())),
-        Provider::Anthropic => previous.and_then(|credential| credential.account_id.clone()),
-    };
-    if provider == Provider::OpenAi && account_id.is_none() {
+    let account_id = jwt_account_id(&access)
+        .or_else(|| previous.and_then(|credential| credential.account_id.clone()));
+    if account_id.is_none() {
         return Err(Error::new("OpenAI OAuth token has no ChatGPT account id."));
     }
     Ok(Credential {
@@ -386,12 +361,7 @@ pub fn parse_token_response(
     })
 }
 
-fn authorization_url(
-    provider: Provider,
-    config: &Config,
-    challenge: &str,
-    state: &str,
-) -> Result<String, Error> {
+fn authorization_url(config: &Config, challenge: &str, state: &str) -> Result<String, Error> {
     let mut url = Url::parse(config.authorize_url)
         .map_err(|_| Error::new("Invalid OAuth authorization URL."))?;
     {
@@ -403,18 +373,10 @@ fn authorization_url(
             .append_pair("scope", config.scope)
             .append_pair("code_challenge", challenge)
             .append_pair("code_challenge_method", "S256")
-            .append_pair("state", state);
-        match provider {
-            Provider::Anthropic => {
-                pairs.append_pair("code", "true");
-            }
-            Provider::OpenAi => {
-                pairs
-                    .append_pair("id_token_add_organizations", "true")
-                    .append_pair("codex_cli_simplified_flow", "true")
-                    .append_pair("originator", "pi");
-            }
-        }
+            .append_pair("state", state)
+            .append_pair("id_token_add_organizations", "true")
+            .append_pair("codex_cli_simplified_flow", "true")
+            .append_pair("originator", "pi");
     }
     Ok(url.into())
 }

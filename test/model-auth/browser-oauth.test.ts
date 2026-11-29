@@ -7,7 +7,6 @@ vi.mock("../../model-auth/packages/providers/src/client-versions.js", async impo
 import { createServer } from "node:http";
 import { request } from "node:http";
 import { describe, expect, it, vi } from "vitest";
-import { authorizeAnthropic, refreshAnthropic } from "../../model-auth/packages/providers/src/anthropic.js";
 import { authorizeOpenAI, refreshOpenAI } from "../../model-auth/packages/providers/src/openai.js";
 
 const token = (access = "access", refresh = "refresh", id_token?: string) => new Response(JSON.stringify({ access_token: access, refresh_token: refresh, expires_in: 3600, id_token }));
@@ -44,24 +43,9 @@ describe("official browser OAuth providers", () => {
     await new Promise<void>((resolve, reject) => { reusable.once("error", reject); reusable.listen(1455, "127.0.0.1", resolve); });
     await new Promise<void>(resolve => reusable.close(() => resolve()));
   });
-
-  it("uses Anthropic's callback, provider flag, JSON exchange and state form field", async () => {
-    let opened = ""; let init: RequestInit | undefined;
-    const credential = await authorizeAnthropic({
-      fetchImpl: async (_url, request) => { init = request; return token(); },
-      openExternal: async url => { opened = url; expect(await requestCallback(callback(url))).toBe(200); },
-    });
-    const url = new URL(opened), body = JSON.parse(String(init?.body));
-    expect(url.origin + url.pathname).toBe("https://claude.ai/oauth/authorize");
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({ redirect_uri: "http://localhost:53692/callback", code: "true", code_challenge_method: "S256" });
-    expect(init?.headers).toMatchObject({ "content-type": "application/json" });
-    expect(body).toMatchObject({ grant_type: "authorization_code", code: "authorization-code", state: url.searchParams.get("state") });
-    expect(credential.accountId).toBeUndefined();
-  });
-
   it("rejects wrong state and provider errors, then closes the callback listener", async () => {
     let rejected: URL | undefined;
-    await expect(authorizeAnthropic({ openExternal: async url => {
+    await expect(authorizeOpenAI({ openExternal: async url => {
       rejected = callback(url); rejected.searchParams.set("state", "wrong");
       expect(await requestCallback(rejected)).toBe(400);
     } })).rejects.toMatchObject({ code: "callback", message: "Browser authorization callback was rejected." });
@@ -74,18 +58,15 @@ describe("official browser OAuth providers", () => {
 
   it("rejects incomplete tokens and sanitized remote failures", async () => {
     await expect(authorizeOpenAI({ fetchImpl: async () => new Response(JSON.stringify({ access_token: "private-access", refresh_token: "private-refresh" })), openExternal: async url => { await requestCallback(callback(url)); } })).rejects.toMatchObject({ code: "response", message: "OAuth token response is incomplete." });
-    await expect(authorizeAnthropic({ fetchImpl: async () => new Response("private remote failure", { status: 401 }), openExternal: async url => { await requestCallback(callback(url)); } })).rejects.toMatchObject({ code: "transport", message: "OAuth token request was rejected (401)." });
+    await expect(authorizeOpenAI({ fetchImpl: async () => new Response("private remote failure", { status: 401 }), openExternal: async url => { await requestCallback(callback(url)); } })).rejects.toMatchObject({ code: "transport", message: "OAuth token request was rejected (401)." });
   });
 
-  it("refreshes using each wire encoding and preserves omitted renewable/account fields", async () => {
-    let openaiInit: RequestInit | undefined, anthropicInit: RequestInit | undefined;
+  it("refreshes using form encoding and preserves omitted renewable/account fields", async () => {
+    let openaiInit: RequestInit | undefined;
     const initial = { type: "oauth" as const, access: "not-a-jwt", refresh: "old-refresh", expires: Date.now() + 10_000, accountId: "old-account" };
     const openai = await refreshOpenAI(initial, { fetchImpl: async (_url, init) => { openaiInit = init; return new Response(JSON.stringify({ access_token: "new-access", expires_in: 120 })); } });
-    const anthropic = await refreshAnthropic(initial, { fetchImpl: async (_url, init) => { anthropicInit = init; return token("new-anthropic", "new-refresh"); } });
     expect(Object.fromEntries(new URLSearchParams(String(openaiInit?.body)))).toMatchObject({ grant_type: "refresh_token", refresh_token: "old-refresh" });
-    expect(JSON.parse(String(anthropicInit?.body))).toMatchObject({ grant_type: "refresh_token", refresh_token: "old-refresh" });
     expect(openai).toMatchObject({ refresh: "old-refresh", accountId: "old-account" });
-    expect(anthropic).toMatchObject({ refresh: "new-refresh" });
     await expect(refreshOpenAI(initial, { fetchImpl: async () => new Response(JSON.stringify({ access_token: "new-access", refresh_token: "", expires_in: 120 })) })).rejects.toMatchObject({ code: "response" });
   });
 
@@ -94,7 +75,7 @@ describe("official browser OAuth providers", () => {
     const result = authorizeOpenAI({ signal: pending.signal, openExternal: () => new Promise(() => {}) });
     pending.abort();
     await expect(result).rejects.toMatchObject({ code: "aborted" });
-    await expect(authorizeAnthropic({ openExternal: () => { throw new Error("private"); } })).rejects.toMatchObject({ code: "browser", message: "Browser authorization could not be opened." });
+    await expect(authorizeOpenAI({ openExternal: () => { throw new Error("private"); } })).rejects.toMatchObject({ code: "browser", message: "Browser authorization could not be opened." });
     await expect(authorizeOpenAI({ timeoutMs: 10, openExternal: () => new Promise(() => {}) })).rejects.toMatchObject({ code: "timeout" });
   });
 
@@ -104,7 +85,7 @@ describe("official browser OAuth providers", () => {
       openExternal: url => { void requestCallback(callback(url)); return new Promise(() => {}); },
     });
     expect(success.accountId).toBe("account");
-    const denied = authorizeAnthropic({ openExternal: url => {
+    const denied = authorizeOpenAI({ openExternal: url => {
       const rejected = callback(url); rejected.searchParams.set("state", "wrong");
       void requestCallback(rejected).catch(() => {}); return new Promise(() => {});
     } });

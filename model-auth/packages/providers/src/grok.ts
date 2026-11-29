@@ -33,7 +33,6 @@ const GROK_OAUTH_CONFIG = {
   callbackPath: "/callback",
   scope: GROK_OAUTH_SCOPE,
   extraAuthorize: { referrer: "grok-build" },
-  tokenEncoding: "form" as const,
   accountIdFromAccess: accessTokenSubject,
 };
 

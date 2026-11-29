@@ -3,7 +3,6 @@ import { MODEL_AUTH_VERSION } from "../../model-auth/packages/core/src/index.js"
 import * as providers from "../../model-auth/packages/providers/src/index.js";
 import * as ollama from "../../model-auth/packages/providers/src/ollama.js";
 import * as opencode from "../../model-auth/packages/providers/src/opencode.js";
-import * as usage from "../../model-auth/packages/providers/src/usage.js";
 import { credentialReady, credentialRemaining, fill, lowestRemaining, windowRemaining } from "../../model-auth/packages/vue/src/usage";
 import { defaultMessages } from "../../model-auth/packages/vue/src/messages";
 import type { CredentialUsage, ProviderCredential } from "../../model-auth/packages/vue/src/types";
@@ -17,11 +16,6 @@ describe("public package surface", () => {
     expect(providers.queryOllamaKeyUsage).toBe(ollama.queryOllamaKeyUsage);
     expect(providers.parseOllamaBalance).toBe(ollama.parseOllamaBalance);
     expect(providers.OLLAMA_BALANCE_URL).toBe("https://ollama.com/api/balance");
-  });
-
-  it("exports the Claude prepaid credits query from the root and the usage subpath", () => {
-    expect(typeof usage.queryClaudePrepaidCredits).toBe("function");
-    expect(providers.queryClaudePrepaidCredits).toBe(usage.queryClaudePrepaidCredits);
   });
 
   it("exports the OpenCode Go usage API from the root and subpath, and no longer the Ollama web session", () => {
@@ -46,7 +40,7 @@ describe("public package surface", () => {
 
   it("carries reading provenance, extra usage, funded balance and cooldown on the credential types", () => {
     const usage = {
-      providerId: "anthropic", credentialId: "c", status: "ok", plan: "max", fetchedAtUtc: "2030-01-01T00:00:00Z", error: null,
+      providerId: "sample", credentialId: "c", status: "ok", plan: "max", fetchedAtUtc: "2030-01-01T00:00:00Z", error: null,
       windows: [{ id: "five_hour", label: "5h", usedPercent: 40, resetAt: null }],
       balance: { amount: 5, unit: "USD", funded: true },
       extraUsage: { enabled: true, used: 3, limit: 50, usedPercent: 6, currency: "USD" },

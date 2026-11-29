@@ -32,9 +32,9 @@ describe("usage error classification", () => {
   });
 
   it("reads multipliers from tier names", () => {
-    expect(planMultiplierFromTier("default_claude_max_5x")).toBe(5);
+    expect(planMultiplierFromTier("default_pro_5x")).toBe(5);
     expect(planMultiplierFromTier("max_20x")).toBe(20);
-    expect(planMultiplierFromTier("default_claude_pro")).toBeNull();
+    expect(planMultiplierFromTier("default_pro")).toBeNull();
     expect(planMultiplierFromTier(undefined)).toBeNull();
   });
 });
@@ -128,30 +128,19 @@ describe("describeOAuthCredential", () => {
     expect(withPlan("person@example.test")).not.toHaveProperty("plan");
   });
 
-  it("maps Anthropic fields, scopes and refresh timing", () => {
-    const view = describeOAuthCredential("anthropic", {
-      access: "a-secret", refresh: "r-secret", expires: NOW - 1000, email: "user@example.test", organizationId: "org-9",
-      subscriptionType: "max", rateLimitTier: "default_claude_max_20x", scope: "user:profile user:inference", lastRefreshAt: "2030-01-01T11:00:00Z", unknownField: "x",
-    }, NOW);
-    expect(view).toEqual({
-      account: "user@example.test", organization: "org-9", plan: "ultra", planMultiplier: 10, tokenExpiresAt: NOW - 1000,
-      scopes: ["user:profile", "user:inference"], lastRefreshAt: Date.parse("2030-01-01T11:00:00Z"), status: "refresh-needed",
-    });
-  });
-
   it("never falls back to an internal account id for the display account", () => {
-    expect(describeOAuthCredential("anthropic", { access: "a", accountId: "5f0c3d2e-0000-4000-8000-000000000000", account_id: "internal" }, NOW).account).toBeUndefined();
+    expect(describeOAuthCredential("sample", { access: "a", accountId: "5f0c3d2e-0000-4000-8000-000000000000", account_id: "internal" }, NOW).account).toBeUndefined();
     const access = `h.${Buffer.from(JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "acct-1" } })).toString("base64url")}.s`;
     expect(describeOAuthCredential("openai-codex", { access, accountId: "acct-1" }, NOW).account).toBeUndefined();
   });
 
   it("reports reauth when the refresh token has expired and unknown when nothing is known", () => {
-    expect(describeOAuthCredential("anthropic", { expires: NOW + 1000, refreshExpiresAt: NOW - 1 }, NOW).status).toBe("reauth");
-    expect(describeOAuthCredential("anthropic", null, NOW)).toEqual({ status: "unknown" });
+    expect(describeOAuthCredential("sample", { expires: NOW + 1000, refreshExpiresAt: NOW - 1 }, NOW).status).toBe("reauth");
+    expect(describeOAuthCredential("sample", null, NOW)).toEqual({ status: "unknown" });
   });
 
   it("drops values that look like tokens", () => {
-    const view = describeOAuthCredential("anthropic", { access: "tok-1", refresh: "tok-2", email: "tok-1", organizationName: "eyJhbGciOiJub25lIn0.payload.sig", scopes: ["tok-2", "ok:scope"] }, NOW);
+    const view = describeOAuthCredential("sample", { access: "tok-1", refresh: "tok-2", email: "tok-1", organizationName: "eyJhbGciOiJub25lIn0.payload.sig", scopes: ["tok-2", "ok:scope"] }, NOW);
     expect(view).toEqual({ scopes: ["ok:scope"], status: "unknown" });
   });
 });

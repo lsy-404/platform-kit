@@ -11,13 +11,13 @@ const window = (over: Partial<ProviderUsageWindow> = {}): ProviderUsageWindow =>
   kind: "session", usedPercent: 40, resetAt: NOW + HOUR, windowSeconds: 5 * 3600, ...over,
 });
 const reading = (over: Partial<ProviderUsageSnapshot> = {}): ProviderUsageSnapshot => ({
-  providerId: "anthropic", credentialId: "c1", status: "ok", plan: "max", planMultiplier: 5, planTier: "default_claude_max_5x",
+  providerId: "sample", credentialId: "c1", status: "ok", plan: "max", planMultiplier: 5, planTier: "default_pro_5x",
   windows: [window()], balance: { amount: 12, unit: "USD", funded: true },
   extraUsage: { enabled: true, used: 3, limit: 50, usedPercent: 6, currency: "USD" },
   identity: "org-1", fetchedAtUtc: observedAt, observedAtUtc: observedAt, error: null, ...over,
 });
 const failure = (over: Partial<ProviderUsageSnapshot> = {}): ProviderUsageSnapshot => ({
-  providerId: "anthropic", credentialId: "c1", status: "error", plan: null, windows: [], balance: null,
+  providerId: "sample", credentialId: "c1", status: "error", plan: null, windows: [], balance: null,
   fetchedAtUtc: new Date(NOW).toISOString(), error: "429 Too Many Requests", errorCode: "rate-limited", ...over,
 });
 
@@ -25,7 +25,7 @@ describe("mergeUsageReading keeps the last valid reading", () => {
   it("keeps plan, multiplier, extra usage and balance on a later error, stale and with the original observation time", () => {
     const merged = mergeUsageReading(reading(), failure(), NOW);
     expect(merged).toMatchObject({
-      stale: true, plan: "max", planMultiplier: 5, planTier: "default_claude_max_5x",
+      stale: true, plan: "max", planMultiplier: 5, planTier: "default_pro_5x",
       extraUsage: { enabled: true, used: 3, limit: 50 }, balance: { amount: 12, unit: "USD", funded: true },
       observedAtUtc: observedAt, error: "429 Too Many Requests", errorCode: "rate-limited",
     });
@@ -80,12 +80,12 @@ describe("mergeUsageReading keeps the last valid reading", () => {
 
 describe("mergeUsageReading with failures built by the providers package", () => {
   it("carries Retry-After from the failure onto the merged reading", () => {
-    const failed = usageErrorSnapshot("anthropic", "c1", new UsageRequestError("rate-limited", "429", 429, 600_000));
+    const failed = usageErrorSnapshot("sample", "c1", new UsageRequestError("rate-limited", "429", 429, 600_000));
     expect(mergeUsageReading(reading(), failed, NOW)).toMatchObject({ stale: true, retryAfterMs: 600_000 });
   });
 
   it("does not merge across identities when the failure is given the expected one", () => {
-    expect(mergeUsageReading(reading(), usageErrorSnapshot("anthropic", "c1", new UsageRequestError("rate-limited", "429"), "org-2"), NOW).stale).toBeUndefined();
-    expect(mergeUsageReading(reading(), usageErrorSnapshot("anthropic", "c1", new UsageRequestError("rate-limited", "429"), "org-1"), NOW).stale).toBe(true);
+    expect(mergeUsageReading(reading(), usageErrorSnapshot("sample", "c1", new UsageRequestError("rate-limited", "429"), "org-2"), NOW).stale).toBeUndefined();
+    expect(mergeUsageReading(reading(), usageErrorSnapshot("sample", "c1", new UsageRequestError("rate-limited", "429"), "org-1"), NOW).stale).toBe(true);
   });
 });

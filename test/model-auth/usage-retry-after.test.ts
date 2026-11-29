@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createUsageGate, mergeUsageReading } from "../../model-auth/packages/core/src/index.js";
-import { queryClaudePrepaidCredits, queryCodexUsage, queryProviderUsage, UsageRequestError, usageErrorSnapshot, usageSnapshot } from "../../model-auth/packages/providers/src/usage.js";
+import { queryCodexUsage, queryProviderUsage, UsageRequestError, usageErrorSnapshot, usageSnapshot } from "../../model-auth/packages/providers/src/usage.js";
 import { queryOllamaKeyUsage } from "../../model-auth/packages/providers/src/ollama.js";
 import { queryOpencodeGoKeyUsage } from "../../model-auth/packages/providers/src/opencode.js";
 
@@ -63,19 +63,15 @@ describe("usage Retry-After", () => {
 
 describe("usage failure snapshots carry Retry-After", () => {
   it("copies it from a usage request error", () => {
-    expect(usageErrorSnapshot("anthropic", "c", new UsageRequestError("rate-limited", "429", 429, 600_000))).toMatchObject({ errorCode: "rate-limited", retryAfterMs: 600_000 });
-    expect(usageErrorSnapshot("anthropic", "c", new UsageRequestError("rate-limited", "429", 429)).retryAfterMs).toBeUndefined();
-    expect(usageErrorSnapshot("anthropic", "c", new Error("x")).retryAfterMs).toBeUndefined();
+    expect(usageErrorSnapshot("sample", "c", new UsageRequestError("rate-limited", "429", 429, 600_000))).toMatchObject({ errorCode: "rate-limited", retryAfterMs: 600_000 });
+    expect(usageErrorSnapshot("sample", "c", new UsageRequestError("rate-limited", "429", 429)).retryAfterMs).toBeUndefined();
+    expect(usageErrorSnapshot("sample", "c", new Error("x")).retryAfterMs).toBeUndefined();
   });
 
   it("is kept by the other usage queries when the server sends it", async () => {
     const throttled = (headers: Record<string, string>) => async () => new Response("{}", { status: 429, headers });
-    const fetchImpl = (path: string, headers: Record<string, string>) => (async (input: string | URL | Request) =>
-      new URL(String(input)).pathname === path ? new Response("{}", { status: 429, headers }) : new Response("{}", { status: 200 })) as typeof fetch;
     expect(await queryOllamaKeyUsage("ollama-key-123", { fetchImpl: throttled({ "Retry-After": "300" }) as unknown as typeof fetch }))
       .toMatchObject({ errorCode: "rate-limited", retryAfterMs: 300_000 });
-    expect(await queryClaudePrepaidCredits({ fetchImpl: fetchImpl("/api/organizations", { "Retry-After": "120" }) }))
-      .toMatchObject({ errorCode: "rate-limited", retryAfterMs: 120_000 });
     expect(await queryOpencodeGoKeyUsage("go-key-123", { fetchImpl: throttled({ "Retry-After": "45" }) as unknown as typeof fetch }))
       .toMatchObject({ errorCode: "rate-limited", retryAfterMs: 45_000 });
   });

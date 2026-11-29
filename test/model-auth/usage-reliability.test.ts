@@ -1,20 +1,14 @@
 // @vitest-environment node
 
-vi.mock("../../model-auth/packages/providers/src/client-versions.js", async importOriginal => {
-  const actual = await importOriginal<typeof import("../../model-auth/packages/providers/src/client-versions.js")>();
-  return { ...actual, latestClientVersion: async (client: keyof typeof actual.CLIENT_VERSION_FLOORS) => actual.CLIENT_VERSION_FLOORS[client] };
-});
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  clearAnthropicProfileCache, parseAnthropicUsage, parseCodexUsage, queryAnthropicUsage, queryCodexUsage, usageErrorSnapshot, usageSnapshot,
+  parseCodexUsage, queryCodexUsage, usageErrorSnapshot, usageSnapshot,
   usageWindowKind, UsageRequestError,
 } from "../../model-auth/packages/providers/src/usage.js";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const byId = <T extends { id: string }>(items: readonly T[]) => Object.fromEntries(items.map(item => [item.id, item]));
 const credential = { access: "synthetic-access" };
-
-beforeEach(() => clearAnthropicProfileCache());
 
 describe("window kinds and labels", () => {
   it("derives kinds from durations", () => {
@@ -54,37 +48,6 @@ describe("exhaustion", () => {
     }
     expect(parseCodexUsage({ rate_limit: { ...rate, limit_reached: false }, rate_limit_reached_type: null }).windows.map(w => w.status)).toEqual(["known", "known"]);
   });
-
-  it("applies Anthropic severity and lock rules", () => {
-    const parsed = parseAnthropicUsage({ limits: [
-      { kind: "five_hour", percent: 90, severity: "warning" },
-      { kind: "seven_day", percent: 100, severity: "critical" },
-      { kind: "seven_day_opus", percent: 10, locked_reason: "capacity" },
-      { kind: "daily", percent: 99, severity: "normal" },
-    ] });
-    expect(parsed.windows.map(w => w.status)).toEqual(["known", "exhausted", "exhausted", "known"]);
-  });
-});
-
-describe("Anthropic limits list", () => {
-  it("prefers limits[] and builds model-family windows", () => {
-    const parsed = parseAnthropicUsage({
-      limits: [
-        { kind: "five_hour", percent: 30, resets_at: "2030-02-03T04:05:06Z" },
-        { kind: "seven_day", percent: 45, scope: { model: { display_name: "Alpha Model" } } },
-      ],
-      five_hour: { utilization: 99 },
-    });
-    const windows = byId(parsed.windows);
-    expect(windows.five_hour).toMatchObject({ scope: "account", kind: "session", usedPercent: 30, label: "5h", resetAt: Date.parse("2030-02-03T04:05:06Z") });
-    expect(windows["seven_day:alpha-model"]).toMatchObject({ scope: "model-family", modelFamilies: ["alpha-model"], kind: "weekly", label: "7d · Alpha Model" });
-    expect(parsed.windows).toHaveLength(2);
-  });
-
-  it("falls back to the legacy fields", () => {
-    const parsed = parseAnthropicUsage({ five_hour: { utilization: 30 }, seven_day: { utilization: 50 } });
-    expect(parsed.windows.map(w => [w.id, w.kind])).toEqual([["five_hour", "session"], ["seven_day", "weekly"]]);
-  });
 });
 
 describe("plan multipliers", () => {
@@ -111,56 +74,6 @@ describe("plan multipliers", () => {
     expect(parseCodexUsage({ plan_type: "pro", plan_multiplier: 25 })).toMatchObject({ plan: "pro", planMultiplier: 25 });
     expect(parseCodexUsage({ plan_type: "owner@example.test" })).toMatchObject({ plan: null, planTier: null, planMultiplier: null });
     expect(parseCodexUsage({}, { plan: "prolite" })).toMatchObject({ plan: "pro", planMultiplier: 5 });
-  });
-
-  it("reads the Anthropic tier from the profile and keeps unknown tiers", async () => {
-    const run = async (tier: string) => {
-      clearAnthropicProfileCache();
-      const fetchImpl = vi.fn(async (url: string) => {
-        if (url.endsWith("/usage")) return json({ five_hour: { utilization: 1 } });
-        if (url.endsWith("/profile")) return json({ organization: { uuid: "org-1", organization_type: "claude_max", rate_limit_tier: tier } });
-        return json({});
-      });
-      return queryAnthropicUsage(credential, { fetchImpl: fetchImpl as unknown as typeof fetch, credentialId: "cred" });
-    };
-    expect(await run("default_claude_max_5x")).toMatchObject({ plan: "max", planMultiplier: 5, planTier: "default_claude_max_5x", identity: "org-1" });
-    expect(await run("custom_tier")).toMatchObject({ planMultiplier: null, planTier: "custom_tier" });
-  });
-});
-
-describe("profile cache", () => {
-  it("caches profile results, failures included, and does not block usage", async () => {
-    let profileCalls = 0;
-    const fetchImpl = vi.fn(async (url: string) => {
-      if (url.endsWith("/usage")) return json({ five_hour: { utilization: 1 } });
-      if (url.endsWith("/profile")) { profileCalls++; return json({}, 500); }
-      return json({});
-    }) as unknown as typeof fetch;
-    const first = await queryAnthropicUsage(credential, { fetchImpl, credentialId: "cred" });
-    const second = await queryAnthropicUsage(credential, { fetchImpl, credentialId: "cred" });
-    expect(profileCalls).toBe(1);
-    expect(first.windows).toHaveLength(1);
-    expect(second.metadataError).toBe(first.metadataError);
-    await queryAnthropicUsage(credential, { fetchImpl, credentialId: "other" });
-    expect(profileCalls).toBe(2);
-  });
-
-  it("expires after six hours", async () => {
-    vi.useFakeTimers();
-    try {
-      let profileCalls = 0;
-      const fetchImpl = vi.fn(async (url: string) => {
-        if (url.endsWith("/profile")) { profileCalls++; return json({}); }
-        return json({ five_hour: { utilization: 1 } });
-      }) as unknown as typeof fetch;
-      await queryAnthropicUsage(credential, { fetchImpl, credentialId: "cred" });
-      vi.setSystemTime(Date.now() + 5 * 3600_000);
-      await queryAnthropicUsage(credential, { fetchImpl, credentialId: "cred" });
-      expect(profileCalls).toBe(1);
-      vi.setSystemTime(Date.now() + 2 * 3600_000);
-      await queryAnthropicUsage(credential, { fetchImpl, credentialId: "cred" });
-      expect(profileCalls).toBe(2);
-    } finally { vi.useRealTimers(); }
   });
 });
 

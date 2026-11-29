@@ -1,5 +1,4 @@
-import { anthropicClientHeaders } from "./anthropic.js";
-import { describeOAuthCredential, normalizeAnthropicPlan as normalizeAnthropicTierPlan, normalizeCodexPlan } from "@model-auth/core";
+import { describeOAuthCredential, normalizeCodexPlan } from "@model-auth/core";
 import type {
   ProviderUsageBalance, ProviderUsageErrorCode, ProviderUsageEstimate, ProviderUsageEstimateSource, ProviderUsageEstimateUnit,
   ProviderUsageExtraUsage, ProviderUsageSnapshot, ProviderUsageStatus, ProviderUsageWindow, ProviderUsageWindowKind,
@@ -100,24 +99,7 @@ export interface ProviderUsageCredential {
   readonly idToken?: string;
   readonly accountId?: string;
   readonly subscriptionType?: string;
-  readonly billingInterval?: string;
-  readonly subscriptionRenewsAt?: number;
   readonly subscriptionExpires?: number;
-}
-
-export interface AnthropicOAuthMetadata {
-  readonly userId?: string;
-  readonly email?: string;
-  readonly displayName?: string;
-  readonly organizationId?: string;
-  readonly subscriptionType?: string;
-  readonly renewalPlan?: string | null;
-  readonly billingInterval?: string;
-  readonly subscriptionRenewsAt?: number;
-  readonly subscriptionExpires?: number;
-  readonly subscriptionRenewsAtIsDateOnly?: boolean;
-  readonly subscriptionExpiresIsDateOnly?: boolean;
-  readonly rateLimitTier?: string;
 }
 
 export type ProviderUsageSnapshotWithSubscription = ProviderUsageSnapshot & Pick<ProviderUsageData,
@@ -221,9 +203,7 @@ function percent(value: unknown): number | null {
 
 type WindowTarget = Pick<ProviderUsageWindowInput, "scope" | "modelFamilies" | "reliability">;
 
-const HEALTHY_SEVERITIES = new Set(["normal", "ok", "none", "healthy", "warning", "warn"]);
-
-function windowFrom(id: string, label: string, value: unknown, target: WindowTarget = {}, secondsHint?: number): ProviderUsageWindow | null {
+export function parseUsageWindow(id: string, label: string, value: unknown, target: WindowTarget = {}, secondsHint?: number): ProviderUsageWindow | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = record(value);
   const usedPercent = percent(row.used_percent ?? row.usedPercent ?? row.utilization ?? row.used_percentage ?? row.usedPercentage ?? row.percent);
@@ -243,15 +223,7 @@ function windowFrom(id: string, label: string, value: unknown, target: WindowTar
     ...(limit !== null ? { limit } : {}),
     ...(remaining !== null ? { remaining } : {}),
     ...(stringValue(row.unit) ? { unit: stringValue(row.unit) } : {}),
-    ...(anthropicLocked(row, usedPercent) ? { exhausted: true } : {}),
   });
-}
-
-/** A lock reason blocks the window; a raised severity is only a near-limit hint until the reading is full. */
-function anthropicLocked(row: Json, usedPercent: number | null): boolean {
-  if (stringValue(row.locked_reason, row.lockedReason)) return true;
-  const severity = stringValue(row.severity)?.toLowerCase();
-  return severity !== undefined && !HEALTHY_SEVERITIES.has(severity) && usedPercent !== null && usedPercent >= 100;
 }
 
 /** Mark only the fullest window as exhausted; ties go to the longer window. */
@@ -288,7 +260,7 @@ function codexRateWindows(prefix: string, labelPrefix: string, rate: Json, targe
   ];
   return entries.flatMap(([slot, slotName, value]) => {
     const seconds = numberValue(record(value).limit_window_seconds, record(value).window_seconds);
-    const window = windowFrom(`${prefix}${slot}`, `${labelPrefix}${windowLabel(seconds, slotName === "Primary" ? "Window" : "Window 2")}`, value, target);
+    const window = parseUsageWindow(`${prefix}${slot}`, `${labelPrefix}${windowLabel(seconds, slotName === "Primary" ? "Window" : "Window 2")}`, value, target);
     return window ? [window] : [];
   });
 }
@@ -340,95 +312,6 @@ export function parseCodexUsage(payload: unknown, metadata: { plan?: unknown; pl
     planMultiplier: multiplier,
     planTier: tier,
     subscriptionExpiresAt: timestamp(metadata.subscriptionExpiresAt),
-  };
-}
-
-const ANTHROPIC_WINDOWS: Array<[string, string, WindowTarget, number]> = [
-  ["five_hour", "5 hours", { scope: "account" }, 5 * HOUR],
-  ["seven_day", "7 days", { scope: "account" }, 7 * DAY],
-  ["seven_day_oauth_apps", "7 days · OAuth apps", { scope: "account" }, 7 * DAY],
-  ["seven_day_opus", "7 days · Opus", { scope: "model-family", modelFamilies: ["opus"] }, 7 * DAY],
-  ["seven_day_sonnet", "7 days · Sonnet", { scope: "model-family", modelFamilies: ["sonnet"] }, 7 * DAY],
-];
-
-function limitKindSeconds(kind: string): number | null {
-  const text = kind.toLowerCase();
-  if (/five_hour|5h|session/.test(text)) return 5 * HOUR;
-  if (/seven_day|weekly|week/.test(text)) return 7 * DAY;
-  if (/daily|one_day|24h/.test(text)) return DAY;
-  if (/monthly|month/.test(text)) return 30 * DAY;
-  return null;
-}
-
-function anthropicLimitWindows(limits: unknown[]): ProviderUsageWindow[] {
-  return limits.flatMap((value, index) => {
-    const row = record(value);
-    const kind = stringValue(row.kind, row.type, row.id) ?? `limit-${index}`;
-    const modelName = stringValue(record(record(row.scope).model).display_name, record(record(row.scope).model).displayName);
-    const seconds = numberValue(row.window_seconds, row.limit_window_seconds) ?? limitKindSeconds(kind);
-    const base = windowLabel(seconds, kind);
-    const target: WindowTarget = modelName
-      ? { scope: "model-family", modelFamilies: [normalizeModelFamilyId(modelName)] }
-      : { scope: "account" };
-    const window = windowFrom(modelName ? `${kind}:${normalizeModelFamilyId(modelName)}` : kind, modelName ? `${base} · ${modelName}` : base, row, target, seconds ?? undefined);
-    return window ? [window] : [];
-  });
-}
-
-/** Parser for the Anthropic provider usage response used by the IRIS provider-usage view. */
-export function parseAnthropicUsage(payload: unknown): ProviderUsageData {
-  const root = record(payload);
-  const list = Array.isArray(root.limits) ? anthropicLimitWindows(root.limits) : [];
-  const windows: ProviderUsageWindow[] = [...list];
-  if (!list.length) {
-    const limits = record(root.rate_limits ?? root.rateLimits ?? root.limits);
-    for (const [id, label, target, seconds] of ANTHROPIC_WINDOWS) {
-      const window = windowFrom(id, label, limits[id] ?? root[id], target, seconds);
-      if (window) windows.push(window);
-    }
-  }
-  return {
-    plan: stringValue(root.subscription_type, root.subscriptionType, root.plan_type),
-    windows,
-    balance: null,
-    extraUsage: parseAnthropicExtraUsage(root),
-  };
-}
-
-function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value === "string" && value.trim()) {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
-
-function minorUnits(amount: unknown, exponent: unknown): number | null {
-  const minor = finiteNumber(amount);
-  if (minor === null) return null;
-  const digits = finiteNumber(exponent);
-  return minor / 10 ** (digits !== null && Number.isInteger(digits) && digits >= 0 && digits <= 8 ? digits : 2);
-}
-
-/** Extra-usage (pay-as-you-go) spend; `spend` outranks the legacy `extra_usage` block and its own percent is never trusted. */
-function parseAnthropicExtraUsage(root: Json): ProviderUsageExtraUsage | null {
-  if (!isRecord(root.extra_usage) && !isRecord(root.spend)) return null;
-  const extra = record(root.extra_usage);
-  const spend = record(root.spend);
-  const spendUsed = record(spend.used);
-  const spendLimit = record(spend.limit);
-  const used = minorUnits(spendUsed.amount_minor, spendUsed.exponent) ?? minorUnits(extra.used_credits, extra.decimal_places);
-  const limit = minorUnits(spendLimit.amount_minor, spendLimit.exponent) ?? minorUnits(extra.monthly_limit, extra.decimal_places);
-  const reported = finiteNumber(extra.utilization);
-  const computed = used !== null && limit !== null && limit > 0 ? Math.round((used * 100 / limit) * 1e4) / 1e4 : null;
-  const usedPercent = reported ?? computed;
-  return {
-    enabled: spend.enabled === true || extra.is_enabled === true,
-    used,
-    limit,
-    usedPercent: usedPercent === null ? null : Math.max(0, Math.min(100, usedPercent)),
-    currency: stringValue(spendUsed.currency, spendLimit.currency, extra.currency),
   };
 }
 
@@ -515,7 +398,7 @@ export async function queryCodexUsage(credential: ProviderUsageCredential, optio
   return parseCodexUsage(payload, { plan: credential.subscriptionType ?? view.plan, planMultiplier: view.planMultiplier, subscriptionExpiresAt: credential.subscriptionExpires });
 }
 
-export type UsageProvider = "anthropic" | "openai-codex";
+export type UsageProvider = "openai-codex";
 
 /** Query a supported provider usage surface. */
 export async function queryProviderUsage(
@@ -523,247 +406,7 @@ export async function queryProviderUsage(
   credential: ProviderUsageCredential,
   options: ProviderUsageRequestOptions = {},
 ): Promise<ProviderUsageSnapshotWithSubscription> {
-  const data = provider === "openai-codex" ? await queryCodexUsage(credential, options) : await queryAnthropicUsage(credential, options);
+  if (provider !== "openai-codex") throw new Error("Unsupported usage provider.");
+  const data = await queryCodexUsage(credential, options);
   return usageSnapshot(provider, options.credentialId ?? credential.accountId ?? provider, data);
-}
-
-type AnthropicProfileResult = { metadata: AnthropicOAuthMetadata; error: string | null };
-
-const PROFILE_CACHE_TTL_MS = 6 * 3600 * 1000;
-const profileCache = new Map<string, { at: number; result: AnthropicProfileResult }>();
-
-/** Drop cached Anthropic profile metadata, for example after sign-out. */
-export function clearAnthropicProfileCache(credentialId?: string): void {
-  if (credentialId === undefined) profileCache.clear(); else profileCache.delete(credentialId);
-}
-
-export async function queryAnthropicUsage(credential: ProviderUsageCredential, options: ProviderUsageRequestOptions = {}): Promise<ProviderUsageData> {
-  const state: UsageHttpState = { access: credential.access };
-  const cacheKey = options.credentialId ?? credential.accountId;
-  const [payload, profile] = await Promise.all([
-    usageGet("https://api.anthropic.com/api/oauth/usage", access => anthropicHeaders(access, options), state, options),
-    queryAnthropicOAuthMetadata(credential, cacheKey, state, options),
-  ]);
-  const usage = parseAnthropicUsage(payload);
-  return {
-    ...mergeAnthropicUsageMetadata(usage, profile.metadata, {}),
-    metadataError: profile.error,
-    ...(profile.metadata.organizationId ? { identity: profile.metadata.organizationId } : {}),
-  };
-}
-
-/** Profile lookup; results, including failures, are cached for six hours per credential. */
-export async function queryAnthropicOAuthMetadata(
-  credential: ProviderUsageCredential,
-  cacheKey: string | undefined,
-  state: UsageHttpState = { access: credential.access },
-  options: ProviderUsageRequestOptions = {},
-): Promise<AnthropicProfileResult> {
-  const cached = cacheKey ? profileCache.get(cacheKey) : undefined;
-  if (cached && Date.now() - cached.at < PROFILE_CACHE_TTL_MS) return cached.result;
-  const result = await fetchAnthropicProfile(state, options);
-  if (cacheKey && !options.signal?.aborted) profileCache.set(cacheKey, { at: Date.now(), result });
-  return result;
-}
-
-async function fetchAnthropicProfile(state: UsageHttpState, options: ProviderUsageRequestOptions): Promise<AnthropicProfileResult> {
-  let metadata: AnthropicOAuthMetadata;
-  try {
-    metadata = parseAnthropicOAuthProfile(await usageGet("https://api.anthropic.com/api/oauth/profile", access => anthropicHeaders(access, options), state, options));
-  } catch (error) {
-    return { metadata: {}, error: error instanceof Error ? error.message : "Anthropic profile metadata is unavailable." };
-  }
-  if (!metadata.organizationId) return { metadata, error: "Anthropic OAuth profile did not return an organization id." };
-  return { metadata, error: null };
-}
-
-export function parseAnthropicOAuthProfile(payload: unknown): AnthropicOAuthMetadata {
-  const root = record(payload);
-  const organization = record(root.organization ?? root.org);
-  const account = record(root.account);
-  const accountId = stringValue(account.uuid);
-  const userId = accountId && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(accountId) ? accountId : null;
-  const emailValue = stringValue(account.email);
-  const email = emailValue && emailValue.length <= 320 && !/[\x00-\x1f\x7f]/.test(emailValue) ? emailValue : null;
-  const nameValue = stringValue(account.display_name);
-  const displayName = nameValue && nameValue.length <= 256 && !/[\x00-\x1f\x7f]/.test(nameValue) ? nameValue : null;
-  const organizationId = stringValue(root.organization_id, root.organizationId, root.org_id, organization.id, organization.uuid);
-  const rawSubscriptionType = stringValue(root.organization_type, root.organizationType, organization.type, organization.organization_type)?.toLowerCase();
-  const prefixSeparator = rawSubscriptionType?.indexOf("_") ?? -1;
-  const subscriptionType = rawSubscriptionType && prefixSeparator >= 0 ? rawSubscriptionType.slice(prefixSeparator + 1) : rawSubscriptionType;
-  const rateLimitTier = stringValue(root.rate_limit_tier, root.rateLimitTier, organization.rate_limit_tier);
-  return {
-    ...(userId ? { userId } : {}),
-    ...(email ? { email } : {}),
-    ...(displayName ? { displayName } : {}),
-    ...(organizationId ? { organizationId } : {}),
-    ...(subscriptionType && ["pro", "max", "team", "enterprise"].includes(subscriptionType) ? { subscriptionType } : {}),
-    ...(rateLimitTier ? { rateLimitTier } : {}),
-  };
-}
-
-export function parseAnthropicSubscriptionDetails(payload: unknown): Pick<AnthropicOAuthMetadata, "renewalPlan" | "billingInterval" | "subscriptionRenewsAt" | "subscriptionExpires" | "subscriptionRenewsAtIsDateOnly" | "subscriptionExpiresIsDateOnly"> {
-  const root = record(payload);
-  const subscription = record(root.subscription ?? root.subscription_details ?? root.billing);
-  const periodEndValue = subscription.current_period_end ?? root.current_period_end;
-  const renewalValue = subscription.next_charge_at ?? subscription.next_charge_date ?? subscription.next_renewal_at ?? subscription.next_renewal_date ?? subscription.next_invoice_date
-    ?? root.next_charge_at ?? root.next_charge_date ?? root.next_renewal_at ?? root.next_renewal_date ?? root.next_invoice_date;
-  const expiryValue = subscription.plan_ending_at ?? subscription.plan_ending_before ?? subscription.expires_at ?? subscription.ends_at ?? subscription.cancel_at
-    ?? root.plan_ending_at ?? root.plan_ending_before ?? root.expires_at ?? root.ends_at ?? root.cancel_at;
-  const currentPeriodEnd = timestamp(periodEndValue);
-  const subscriptionRenewsAt = timestamp(renewalValue);
-  const explicitExpiry = timestamp(expiryValue);
-  const cancelAtPeriodEnd = booleanValue(subscription.cancel_at_period_end ?? subscription.cancelAtPeriodEnd
-    ?? root.cancel_at_period_end ?? root.cancelAtPeriodEnd) === true;
-  const willRenew = booleanValue(subscription.will_renew ?? subscription.willRenew ?? root.will_renew ?? root.willRenew);
-  const subscriptionExpires = explicitExpiry ?? ((cancelAtPeriodEnd || willRenew === false) ? currentPeriodEnd : null);
-  const renewal = subscriptionExpires ? null : subscriptionRenewsAt ?? (!(cancelAtPeriodEnd || willRenew === false) ? currentPeriodEnd : null);
-  const scheduledDowngrade = record(subscription.scheduled_downgrade ?? root.scheduled_downgrade);
-  const scheduledPlan = normalizeAnthropicPlan(stringValue(scheduledDowngrade.plan_type));
-  const cancelled = cancelAtPeriodEnd || willRenew === false || subscriptionExpires !== null;
-  const renewalPlan = cancelled ? null : scheduledPlan;
-  const interval = normalizeBillingInterval(subscription.billing_interval ?? subscription.billingInterval ?? subscription.interval
-    ?? root.billing_interval ?? root.billingInterval ?? root.interval);
-  const dateOnly = (value: unknown): boolean => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-  return {
-    ...(renewalPlan !== undefined || cancelled ? { renewalPlan: renewalPlan ?? null } : {}),
-    ...(interval ? { billingInterval: interval } : {}),
-    ...(renewal ? { subscriptionRenewsAt: renewal } : {}),
-    ...(subscriptionExpires ? { subscriptionExpires } : {}),
-    ...(renewal && dateOnly(subscriptionRenewsAt ? renewalValue : periodEndValue) ? { subscriptionRenewsAtIsDateOnly: true } : {}),
-    ...(subscriptionExpires && dateOnly(explicitExpiry ? expiryValue : periodEndValue) ? { subscriptionExpiresIsDateOnly: true } : {}),
-  };
-}
-
-function normalizeAnthropicPlan(value: string | null | undefined): string | undefined {
-  const plan = value?.trim().toLowerCase();
-  if (!plan) return undefined;
-  return plan.replace(/_(?:monthly|month|yearly|annual|year)$/, "");
-}
-
-export function mergeAnthropicUsageMetadata(
-  usage: ProviderUsageData,
-  metadata: AnthropicOAuthMetadata,
-  credential: Pick<ProviderUsageCredential, "subscriptionType" | "billingInterval" | "subscriptionRenewsAt" | "subscriptionExpires">,
-): ProviderUsageData {
-  const billingInterval = metadata.billingInterval ?? credential.billingInterval ?? usage.billingInterval;
-  const subscriptionRenewsAt = metadata.subscriptionRenewsAt ?? credential.subscriptionRenewsAt ?? usage.subscriptionRenewsAt;
-  const subscriptionExpiresAt = metadata.subscriptionExpires ?? credential.subscriptionExpires ?? usage.subscriptionExpiresAt;
-  const subscriptionRenewsAtIsDateOnly = metadata.subscriptionRenewsAtIsDateOnly ?? usage.subscriptionRenewsAtIsDateOnly;
-  const subscriptionExpiresAtIsDateOnly = metadata.subscriptionExpiresIsDateOnly ?? usage.subscriptionExpiresAtIsDateOnly;
-  const tier = metadata.rateLimitTier;
-  const reported = metadata.subscriptionType ?? credential.subscriptionType ?? usage.plan;
-  const normalizedPlan = normalizeAnthropicTierPlan(reported, tier);
-  const renewalPlan = metadata.renewalPlan !== undefined
-    ? metadata.renewalPlan
-    : subscriptionRenewsAt !== undefined && subscriptionRenewsAt !== null && !subscriptionExpiresAt
-      ? normalizeAnthropicPlan(metadata.subscriptionType ?? credential.subscriptionType ?? usage.plan ?? undefined) ?? null
-      : undefined;
-  return {
-    ...usage,
-    ...(tier ? { planTier: tier, planMultiplier: normalizedPlan.multiplier } : {}),
-    plan: normalizedPlan.plan ?? reported,
-    ...(renewalPlan !== undefined ? { renewalPlan } : {}),
-    ...(billingInterval !== undefined ? { billingInterval } : {}),
-    ...(subscriptionRenewsAt !== undefined ? { subscriptionRenewsAt } : {}),
-    ...(subscriptionExpiresAt !== undefined ? { subscriptionExpiresAt } : {}),
-    ...(subscriptionRenewsAtIsDateOnly !== undefined ? { subscriptionRenewsAtIsDateOnly } : {}),
-    ...(subscriptionExpiresAtIsDateOnly !== undefined ? { subscriptionExpiresAtIsDateOnly } : {}),
-  };
-}
-
-async function anthropicHeaders(access: string, options: ProviderUsageRequestOptions): Promise<Record<string, string>> {
-  return { ...await anthropicClientHeaders(options), accept: "application/json", authorization: `Bearer ${access}`, "anthropic-beta": "oauth-2025-04-20" };
-}
-
-function booleanValue(value: unknown): boolean | undefined {
-  if (value === true || value === false) return value;
-  if (typeof value !== "string") return undefined;
-  if (value.toLowerCase() === "true") return true;
-  if (value.toLowerCase() === "false") return false;
-  return undefined;
-}
-
-function normalizeBillingInterval(value: unknown): string | undefined {
-  const interval = stringValue(value)?.toLowerCase();
-  if (interval === "month" || interval === "monthly") return "month";
-  if (interval === "year" || interval === "yearly" || interval === "annual") return "year";
-  return undefined;
-}
-
-export const CLAUDE_WEB_ORIGIN = "https://claude.ai";
-
-export interface ClaudePrepaidRequestOptions {
-  /** Fetch bound to a signed-in claude.ai web session; the session owns cookies, this module never sees them. */
-  readonly fetchImpl: typeof fetch;
-  readonly signal?: AbortSignal;
-  readonly credentialId?: string;
-  /** Required only when the session belongs to several chat organizations. */
-  readonly organizationId?: string;
-}
-
-const PREPAID_TIMEOUT_MS = 12_000;
-
-function claudeOrganizationId(value: unknown): string {
-  const row = record(value);
-  return stringValue(row.uuid, row.id, row.organization_uuid) ?? "";
-}
-
-function claudeCapabilities(value: unknown): Set<string> {
-  const list = record(value).capabilities;
-  return new Set(Array.isArray(list) ? list.flatMap(item => typeof item === "string" && item.trim() ? [item.trim().toLowerCase()] : []) : []);
-}
-
-/** Organizations that can chat; falls back to anything that is not API-only. */
-function claudeEligibleOrganizations(body: unknown): unknown[] {
-  const root = record(body);
-  const list = Array.isArray(body) ? body : Array.isArray(root.organizations) ? root.organizations : Array.isArray(root.data) ? root.data : [];
-  const candidates = list.filter(item => claudeOrganizationId(item));
-  const chat = candidates.filter(item => claudeCapabilities(item).has("chat"));
-  if (chat.length) return chat;
-  const nonApi = candidates.filter(item => {
-    const capabilities = claudeCapabilities(item);
-    return capabilities.size !== 1 || !capabilities.has("api");
-  });
-  return nonApi.length ? nonApi : candidates;
-}
-
-/** Prepaid credit pool of a claude.ai organization; the OAuth token cannot read it, only a web session can. */
-export async function queryClaudePrepaidCredits(options: ClaudePrepaidRequestOptions): Promise<ProviderUsageSnapshot> {
-  const credentialId = options.credentialId ?? "claude-web";
-  const timeout = AbortSignal.timeout(PREPAID_TIMEOUT_MS);
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const get = async (path: string): Promise<unknown> => {
-    let response: Response;
-    try {
-      response = await options.fetchImpl(`${CLAUDE_WEB_ORIGIN}${path}`, { headers: { accept: "application/json" }, redirect: "manual", signal });
-    } catch {
-      throw new UsageRequestError("unreachable", signal.aborted ? "Claude prepaid request was cancelled." : "Claude prepaid request failed.");
-    }
-    const code = classifyUsageHttp(response.status);
-    if (code !== "ok") {
-      const retryAfter = parseRetryAfter(response.headers.get("retry-after"));
-      throw new UsageRequestError(code, `Claude prepaid request failed (${response.status}).`, response.status, retryAfter ?? undefined);
-    }
-    try { return await response.json(); } catch { throw new UsageRequestError("unreadable", "Claude prepaid response is not valid JSON.", response.status); }
-  };
-  try {
-    const organizations = claudeEligibleOrganizations(await get("/api/organizations"));
-    const selected = options.organizationId?.trim();
-    const organization = selected ? organizations.find(item => claudeOrganizationId(item) === selected) : organizations.length === 1 ? organizations[0] : undefined;
-    if (!organization) {
-      throw new UsageRequestError("unreadable", organizations.length > 1 && !selected ? "Choose a Claude organization." : "Claude organization is not available.");
-    }
-    const payload = record(await get(`/api/organizations/${encodeURIComponent(claudeOrganizationId(organization))}/prepaid/credits`));
-    const minor = finiteNumber(payload.amount);
-    if (minor === null || minor < 0) throw new UsageRequestError("unreadable", "Claude prepaid credits response has no balance.");
-    const unit = (stringValue(payload.currency) ?? "USD").toUpperCase();
-    const funded = minor > 0 || [payload.tranches, payload.promo_tranches].some(list => Array.isArray(list) && list.length > 0);
-    return usageSnapshot("anthropic", credentialId, { status: "ok", plan: null, windows: [], balance: { amount: minor / 100, unit, funded } });
-  } catch (error) {
-    if (error instanceof UsageRequestError) {
-      return usageErrorSnapshot("anthropic", credentialId, error);
-    }
-    return usageSnapshot("anthropic", credentialId, { status: "error", plan: null, windows: [], balance: null, error: "Claude prepaid request failed.", errorCode: "unreachable" });
-  }
 }

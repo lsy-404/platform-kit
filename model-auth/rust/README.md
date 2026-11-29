@@ -1,6 +1,6 @@
 # model-auth-native
 
-Rust browser OAuth for OpenAI and Anthropic, for use in a trusted native backend. The library contains PKCE, state validation, loopback callbacks, token exchange and renewal. It does not open the browser itself, store credentials or depend on a provider CLI.
+Rust browser OAuth for OpenAI Codex, for use in a trusted native backend. The library contains PKCE, state validation, loopback callbacks, token exchange and renewal. It does not open the browser itself, store credentials or depend on a provider CLI.
 
 ```rust
 use model_auth_native::{authorize, refresh, Error, Provider, UreqTransport};
@@ -19,7 +19,7 @@ let renewed = refresh(Provider::OpenAi, &credential, &UreqTransport)?;
 host.store_credential(&renewed)?;
 ```
 
-`host` and `cancelled` above are host-owned values. Use `Provider::Anthropic` with the same API. The browser opener must launch the system browser and return promptly; it must not wait for the browser to exit. OpenAI listens on port 1455 and Anthropic on port 53692. An occupied callback port returns an error.
+`host` and `cancelled` above are host-owned values. The browser opener must launch the system browser and return promptly; it must not wait for the browser to exit. OpenAI listens on port 1455. An occupied callback port returns an error.
 
 Authorization checks cancellation during callback handling and while the default HTTP transport waits for a response. Token requests are bounded to thirty seconds and the authorization's remaining deadline. A custom `TokenTransport` must honor its request timeout and cancellation callback. The default transport does not follow redirects and bounds response size. Token exchange and renewal remain subject to the vendor's account restrictions.
 
