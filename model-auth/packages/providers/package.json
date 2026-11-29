@@ -1,6 +1,6 @@
 {
   "name": "@model-auth/providers",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Host-side AI provider access, authentication, requests and usage queries.",
   "type": "module",
   "main": "./dist/index.js",
@@ -39,6 +39,9 @@
       ],
       "gemini": [
         "dist/gemini.d.ts"
+      ],
+      "anthropic": [
+        "dist/anthropic.d.ts"
       ]
     }
   },
@@ -101,6 +104,10 @@
     "./gemini": {
       "types": "./dist/gemini.d.ts",
       "import": "./dist/gemini.js"
+    },
+    "./anthropic": {
+      "types": "./dist/anthropic.d.ts",
+      "import": "./dist/anthropic.js"
     }
   },
   "scripts": {

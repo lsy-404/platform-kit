@@ -4,6 +4,12 @@ Real provider authentication, requests and usage queries for trusted desktop hos
 
 Requires Node.js 22.12 or later.
 
+## Anthropic API key
+
+`createAnthropicAdapter(host)` describes API-key authentication. `createAnthropicApiFetch(apiKey, fetchImpl?)` binds a Claude Console API key to requests for the Anthropic API origin. `normalizeAnthropicRequestUsage(value)` parses token counts from a Messages response; it does not report account quota.
+
+Import these functions from `@model-auth/providers/anthropic`.
+
 ## OpenAI Codex browser authorization
 
 ```ts
