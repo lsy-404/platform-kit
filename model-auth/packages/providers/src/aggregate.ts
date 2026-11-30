@@ -1,0 +1,41 @@
+export interface AggregateModel {
+  readonly id: string;
+  readonly [field: string]: unknown;
+}
+
+/** An OpenAI-compatible gateway keeps ownership of source selection and billing. */
+export function createAggregateApi(endpoint: string, apiKey: string, fetchImpl: typeof fetch = fetch) {
+  const url = new URL(endpoint);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("An HTTPS gateway endpoint is required.");
+  }
+  const key = apiKey.trim();
+  if (!key) throw new Error("A gateway API key is required.");
+  const base = url.href.replace(/\/+$/, "");
+  const apiBase = base.endsWith("/v1") ? base : base + "/v1";
+  const authorization = "Bearer " + key;
+
+  return {
+    async listModels(signal?: AbortSignal): Promise<AggregateModel[]> {
+      const response = await fetchImpl(apiBase + "/models", { headers: { authorization }, redirect: "error", signal: signal ?? null });
+      if (!response.ok) throw new Error(`Gateway model catalog returned HTTP ${response.status}.`);
+      const catalog: unknown = await response.json();
+      if (!catalog || typeof catalog !== "object" || !("data" in catalog) || !Array.isArray(catalog.data)) {
+        throw new Error("Invalid gateway model catalog.");
+      }
+      const models = new Map<string, AggregateModel>();
+      for (const row of catalog.data) {
+        if (!row || typeof row !== "object" || typeof row.id !== "string" || !row.id.trim()) {
+          throw new Error("Invalid gateway model ID.");
+        }
+        if (!models.has(row.id)) models.set(row.id, row);
+      }
+      return [...models.values()];
+    },
+    createResponse(body: { model: string; [field: string]: unknown }, options: { signal?: AbortSignal; sessionId?: string } = {}): Promise<Response> {
+      const headers = new Headers({ authorization, "content-type": "application/json" });
+      if (options.sessionId) headers.set("session-id", options.sessionId);
+      return fetchImpl(apiBase + "/responses", { method: "POST", headers, body: JSON.stringify(body), redirect: "error", signal: options.signal ?? null });
+    },
+  };
+}

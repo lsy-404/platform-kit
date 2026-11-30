@@ -1,12 +1,15 @@
 {
   "name": "@model-auth/providers",
-  "version": "0.32.1",
+  "version": "0.33.0",
   "description": "Host-side AI provider access, authentication, requests and usage queries.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "typesVersions": {
     "*": {
+      "aggregate": [
+        "dist/aggregate.d.ts"
+      ],
       "workbuddy": [
         "dist/workbuddy.d.ts"
       ],
@@ -57,6 +60,10 @@
   ],
   "sideEffects": false,
   "exports": {
+    "./aggregate": {
+      "types": "./dist/aggregate.d.ts",
+      "import": "./dist/aggregate.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

@@ -1,3 +1,4 @@
+export * from "./aggregate.js";
 export * from "./anthropic.js";
 export * from "./workbuddy.js";
 export * from "./trae.js";

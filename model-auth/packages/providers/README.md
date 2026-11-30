@@ -4,6 +4,10 @@ Real provider authentication, requests and usage queries for trusted desktop hos
 
 Requires Node.js 22.12 or later.
 
+## Custom aggregate API
+
+Import `createAggregateApi` from `@model-auth/providers/aggregate`. Pass an HTTPS gateway URL and a key issued by that gateway. The URL may include a path prefix and a trailing `/v1`. Call `listModels(signal?)` to read the authorized catalog. Use its full model IDs when calling `createResponse(body, { signal, sessionId })`. The returned Fetch response preserves streaming, HTTP status and headers. The gateway selects the upstream account and applies its quota and billing rules.
+
 ## Anthropic API key
 
 `createAnthropicAdapter(host)` describes API-key authentication. `createAnthropicApiFetch(apiKey, fetchImpl?)` binds a Claude Console API key to requests for the Anthropic API origin. `normalizeAnthropicRequestUsage(value)` returns the token counts reported in a single Messages response.
