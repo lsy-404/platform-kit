@@ -1,4 +1,4 @@
-export const MODEL_AUTH_VERSION = "0.14.0";
+export const MODEL_AUTH_VERSION = "0.15.0";
 
 export type AuthMethod = "oauth" | "api-key";
 export type ProviderAuthType = "oauth" | "api_key";
@@ -1020,10 +1020,19 @@ export interface GatewaySource {
   readonly windows: readonly GatewayQuotaWindow[];
   readonly renewsAt: number | null;
   readonly validUntil: number | null;
+  /** Member count when the entry is a group of upstream accounts. */
+  readonly accounts: number | null;
 }
+
+export type GatewayStopScope = "all" | "principal" | "key";
+
+export type GatewayControl =
+  | { readonly state: "active" }
+  | { readonly state: "stopped"; readonly scope: GatewayStopScope; readonly stoppedAt: number | null; readonly message: string | null };
 
 export interface GatewaySources {
   readonly observedAt: number;
+  readonly control: GatewayControl;
   readonly sources: readonly GatewaySource[];
 }
 
@@ -1083,18 +1092,71 @@ function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
     windows: [...windows.values()],
     renewsAt: gatewayTime(row.renewsAt),
     validUntil: gatewayTime(row.validUntil),
+    accounts: typeof row.accounts === "number" && Number.isInteger(row.accounts) && row.accounts > 0 ? row.accounts : null,
   };
+}
+
+const GATEWAY_STOP_SCOPES: readonly string[] = ["all", "principal", "key"];
+
+function gatewayScope(value: unknown): GatewayStopScope {
+  return typeof value === "string" && GATEWAY_STOP_SCOPES.includes(value) ? value as GatewayStopScope : "all";
+}
+
+function gatewayMessage(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function gatewayControl(value: unknown): GatewayControl {
+  if (!value || typeof value !== "object") return { state: "active" };
+  const { state, scope, stoppedAt, message } = value as Record<string, unknown>;
+  if (state !== "stopped") return { state: "active" };
+  return { state: "stopped", scope: gatewayScope(scope), stoppedAt: gatewayTime(stoppedAt), message: gatewayMessage(message) };
 }
 
 /** Validates a gateway source document; optional fields that are absent or malformed take their empty value. */
 export function parseGatewaySources(payload: unknown): GatewaySources {
   if (!payload || typeof payload !== "object") throw new Error("Invalid gateway source document.");
-  const { observedAt, data } = payload as Record<string, unknown>;
+  const { observedAt, data, control } = payload as Record<string, unknown>;
   const observed = gatewayTime(observedAt);
   if (observed === null) throw new Error("Invalid gateway source observation time.");
   if (!Array.isArray(data)) throw new Error("Invalid gateway source list.");
   const seen = new Set<string>();
-  return { observedAt: observed, sources: data.map((row) => gatewaySource(row, seen)) };
+  return { observedAt: observed, control: gatewayControl(control), sources: data.map((row) => gatewaySource(row, seen)) };
+}
+
+/** Request header that tells the gateway what kind of work a call belongs to. */
+export const GATEWAY_INTERACTION_HEADER = "x-client-interaction";
+
+export type GatewayInteraction = "interactive" | "agent" | "background";
+
+export interface GatewayStop {
+  readonly scope: GatewayStopScope;
+  readonly stoppedAt: number | null;
+  readonly message: string | null;
+}
+
+export class GatewayStoppedError extends Error {
+  readonly stop: GatewayStop;
+
+  constructor(stop: GatewayStop) {
+    super(stop.message ?? "The gateway has stopped model calls for this key.");
+    this.name = "GatewayStoppedError";
+    this.stop = stop;
+  }
+}
+
+/** Recognizes the gateway stop answer from an HTTP response or an error payload; returns null for anything else. */
+export function parseGatewayStop(
+  status: number,
+  headers: { get(name: string): string | null } | null,
+  body: unknown,
+): GatewayStop | null {
+  const error = body && typeof body === "object" ? (body as Record<string, unknown>).error : null;
+  const detail = error && typeof error === "object" ? error as Record<string, unknown> : null;
+  const byHeader = status === 423 && headers?.get("x-gateway-stop") === "1";
+  const byBody = detail !== null && (detail.type === "gateway_stopped" || detail.code === "client_stopped");
+  if (!byHeader && !byBody) return null;
+  return { scope: gatewayScope(detail?.scope), stoppedAt: gatewayTime(detail?.stoppedAt), message: gatewayMessage(detail?.message) };
 }
 
 /** Converts one gateway source into a usage snapshot for the credential that reads it. */
