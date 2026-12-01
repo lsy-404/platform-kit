@@ -8,6 +8,8 @@ Requires Node.js 22.12 or later.
 
 Import `createAggregateApi` from `@model-auth/providers/aggregate`. Pass an HTTPS gateway URL and a key issued by that gateway. The URL may include a path prefix and a trailing `/v1`. Call `listModels(signal?)` to read the authorized catalog. Use its full model IDs when calling `createResponse(body, { signal, sessionId })`. The returned Fetch response preserves streaming, HTTP status and headers. The gateway selects the upstream account and applies its quota and billing rules.
 
+Call `listSources(signal?)` to read the gateway's source document from `GET {apiBase}/sources` with the same key. A source is one upstream subscription or API account the key may use, with its `status` (`active`, `unavailable` or `denied`), `funding` (`included`, `gift` or `paid`), model IDs as `/v1/models` lists them, request `protocols`, `balance`, `spent`, quota `windows`, `renewsAt` and `validUntil`. It resolves `null` on HTTP 404 (the gateway publishes no sources), rejects on any other non-2xx status, and otherwise returns the document validated by `parseGatewaySources` from `@model-auth/core`. Redirects are rejected.
+
 ## Anthropic API key
 
 `createAnthropicAdapter(host)` describes API-key authentication. `createAnthropicApiFetch(apiKey, fetchImpl?)` binds a Claude Console API key to requests for the Anthropic API origin. `normalizeAnthropicRequestUsage(value)` returns the token counts reported in a single Messages response.

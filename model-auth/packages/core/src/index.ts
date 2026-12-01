@@ -1,4 +1,4 @@
-export const MODEL_AUTH_VERSION = "0.13.0";
+export const MODEL_AUTH_VERSION = "0.14.0";
 
 export type AuthMethod = "oauth" | "api-key";
 export type ProviderAuthType = "oauth" | "api_key";
@@ -974,6 +974,165 @@ export function usageRemedy(code: ProviderUsageErrorCode | null | undefined): Us
   if (code === "signed-out") return "reauth";
   if (code === "rate-limited" || code === "server-error" || code === "unreadable" || code === "unreachable") return "retry";
   return null;
+}
+
+const USAGE_HOUR = 3600;
+const USAGE_DAY = 86400;
+
+/** Window kind from its duration in seconds; null when unknown or not a standard length. */
+export function usageWindowKind(windowSeconds: number | null | undefined): ProviderUsageWindowKind | null {
+  if (typeof windowSeconds !== "number" || !Number.isFinite(windowSeconds) || windowSeconds <= 0) return null;
+  if (windowSeconds >= 4 * USAGE_HOUR && windowSeconds <= 6 * USAGE_HOUR) return "session";
+  if (windowSeconds >= 20 * USAGE_HOUR && windowSeconds <= 28 * USAGE_HOUR) return "daily";
+  if (windowSeconds >= 6 * USAGE_DAY && windowSeconds <= 8 * USAGE_DAY) return "weekly";
+  if (windowSeconds >= 28 * USAGE_DAY && windowSeconds <= 31 * USAGE_DAY) return "monthly";
+  return null;
+}
+
+export type GatewayProtocol = "openai-responses" | "openai-completions" | "anthropic-messages";
+export type GatewaySourceStatus = "active" | "unavailable" | "denied";
+export type GatewayFunding = "included" | "gift" | "paid";
+
+export interface GatewayQuotaWindow {
+  readonly id: string;
+  readonly remainingPercent: number;
+  readonly windowMinutes: number | null;
+  readonly resetsAt: number | null;
+  /** True when the measurement is too old to trust. */
+  readonly stale: boolean;
+}
+
+export interface GatewayAmount {
+  readonly amount: number;
+  readonly unit: string;
+}
+
+export interface GatewaySource {
+  readonly id: string;
+  readonly provider: string;
+  readonly name: string;
+  readonly status: GatewaySourceStatus;
+  readonly funding: GatewayFunding | null;
+  readonly models: readonly string[];
+  readonly protocols: readonly GatewayProtocol[];
+  readonly balance: GatewayAmount | null;
+  readonly spent: GatewayAmount | null;
+  readonly windows: readonly GatewayQuotaWindow[];
+  readonly renewsAt: number | null;
+  readonly validUntil: number | null;
+}
+
+export interface GatewaySources {
+  readonly observedAt: number;
+  readonly sources: readonly GatewaySource[];
+}
+
+const GATEWAY_SOURCE_STATUSES: readonly string[] = ["active", "unavailable", "denied"];
+const GATEWAY_FUNDING: readonly string[] = ["included", "gift", "paid"];
+const GATEWAY_PROTOCOLS: readonly string[] = ["openai-responses", "openai-completions", "anthropic-messages"];
+const GATEWAY_SOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const GATEWAY_PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+
+function gatewayTime(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 8.64e15 ? value : null;
+}
+
+function gatewayAmount(value: unknown): GatewayAmount | null {
+  if (!value || typeof value !== "object") return null;
+  const { amount, unit } = value as Record<string, unknown>;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || typeof unit !== "string" || !unit.trim()) return null;
+  return { amount, unit: unit.trim() };
+}
+
+function gatewayWindow(value: unknown): GatewayQuotaWindow | null {
+  if (!value || typeof value !== "object") return null;
+  const { id, remainingPercent, windowMinutes, resetsAt, stale } = value as Record<string, unknown>;
+  if (typeof id !== "string" || !id.trim() || typeof remainingPercent !== "number" || !Number.isFinite(remainingPercent) || remainingPercent < 0 || remainingPercent > 100) return null;
+  return {
+    id: id.trim(),
+    remainingPercent,
+    windowMinutes: typeof windowMinutes === "number" && Number.isInteger(windowMinutes) && windowMinutes > 0 ? windowMinutes : null,
+    resetsAt: gatewayTime(resetsAt),
+    stale: stale === true,
+  };
+}
+
+function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
+  if (!value || typeof value !== "object") throw new Error("Invalid gateway source.");
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== "string" || !GATEWAY_SOURCE_ID.test(row.id) || seen.has(row.id)) throw new Error("Invalid gateway source ID.");
+  seen.add(row.id);
+  if (typeof row.provider !== "string" || !GATEWAY_PROVIDER_ID.test(row.provider)) throw new Error("Invalid gateway source provider.");
+  if (typeof row.status !== "string" || !GATEWAY_SOURCE_STATUSES.includes(row.status)) throw new Error("Invalid gateway source status.");
+  if (!Array.isArray(row.models) || row.models.some((model) => typeof model !== "string" || !model.trim())) throw new Error("Invalid gateway source models.");
+  const windows = new Map<string, GatewayQuotaWindow>();
+  for (const candidate of Array.isArray(row.windows) ? row.windows : []) {
+    const window = gatewayWindow(candidate);
+    if (window && !windows.has(window.id)) windows.set(window.id, window);
+  }
+  return {
+    id: row.id,
+    provider: row.provider,
+    name: typeof row.name === "string" && row.name.trim() ? row.name.trim() : row.id,
+    status: row.status as GatewaySourceStatus,
+    funding: typeof row.funding === "string" && GATEWAY_FUNDING.includes(row.funding) ? row.funding as GatewayFunding : null,
+    models: [...new Set(row.models as string[])],
+    protocols: Array.isArray(row.protocols) ? [...new Set(row.protocols.filter((protocol): protocol is GatewayProtocol => GATEWAY_PROTOCOLS.includes(protocol)))] : [],
+    balance: gatewayAmount(row.balance),
+    spent: gatewayAmount(row.spent),
+    windows: [...windows.values()],
+    renewsAt: gatewayTime(row.renewsAt),
+    validUntil: gatewayTime(row.validUntil),
+  };
+}
+
+/** Validates a gateway source document; optional fields that are absent or malformed take their empty value. */
+export function parseGatewaySources(payload: unknown): GatewaySources {
+  if (!payload || typeof payload !== "object") throw new Error("Invalid gateway source document.");
+  const { observedAt, data } = payload as Record<string, unknown>;
+  const observed = gatewayTime(observedAt);
+  if (observed === null) throw new Error("Invalid gateway source observation time.");
+  if (!Array.isArray(data)) throw new Error("Invalid gateway source list.");
+  const seen = new Set<string>();
+  return { observedAt: observed, sources: data.map((row) => gatewaySource(row, seen)) };
+}
+
+/** Converts one gateway source into a usage snapshot for the credential that reads it. */
+export function gatewaySourceUsage(
+  source: GatewaySource,
+  target: { providerId: string; credentialId: string; observedAt: number },
+): ProviderUsageSnapshot {
+  const windows = source.windows.map((window): ProviderUsageWindow => {
+    const windowSeconds = window.windowMinutes === null ? null : window.windowMinutes * 60;
+    const known = !window.stale;
+    const usedPercent = known ? 100 - window.remainingPercent : null;
+    return {
+      id: window.id,
+      label: window.id,
+      scope: "account",
+      modelFamilies: [],
+      status: !known ? "unknown" : window.remainingPercent === 0 ? "exhausted" : "known",
+      usedRatio: usedPercent === null ? null : usedPercent / 100,
+      reliability: "high",
+      kind: usageWindowKind(windowSeconds),
+      usedPercent,
+      remainingPercent: known ? window.remainingPercent : null,
+      resetAt: window.resetsAt,
+      ...(windowSeconds === null ? {} : { windowSeconds }),
+    };
+  });
+  return {
+    providerId: target.providerId,
+    credentialId: target.credentialId,
+    status: windows.length > 0 || source.balance ? "ok" : "unknown",
+    plan: source.funding,
+    subscriptionRenewsAt: source.renewsAt,
+    subscriptionExpiresAt: source.validUntil,
+    windows,
+    balance: source.balance ? { amount: source.balance.amount, unit: source.balance.unit } : null,
+    fetchedAtUtc: new Date(target.observedAt).toISOString(),
+    error: null,
+  };
 }
 
 const NO_RESET_WINDOW_TTL_MS = 24 * 3600 * 1000;

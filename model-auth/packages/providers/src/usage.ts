@@ -4,7 +4,9 @@ import type {
   ProviderUsageExtraUsage, ProviderUsageSnapshot, ProviderUsageStatus, ProviderUsageWindow, ProviderUsageWindowKind,
   ProviderUsageWindowReliability, ProviderUsageWindowScope, ProviderUsageWindowStatus,
 } from "@model-auth/core";
-import { classifyUsageHttp, parseRetryAfter } from "@model-auth/core";
+import { classifyUsageHttp, parseRetryAfter, usageWindowKind } from "@model-auth/core";
+
+export { usageWindowKind };
 
 export type {
   ProviderUsageBalance, ProviderUsageErrorCode, ProviderUsageEstimate, ProviderUsageEstimateSource, ProviderUsageEstimateUnit,
@@ -19,16 +21,6 @@ export type ProviderUsageWindowInput =
 
 const HOUR = 3600;
 const DAY = 86400;
-
-/** Window kind from its duration in seconds; null when unknown or not a standard length. */
-export function usageWindowKind(windowSeconds: number | null | undefined): ProviderUsageWindowKind | null {
-  if (typeof windowSeconds !== "number" || !Number.isFinite(windowSeconds) || windowSeconds <= 0) return null;
-  if (windowSeconds >= 4 * HOUR && windowSeconds <= 6 * HOUR) return "session";
-  if (windowSeconds >= 20 * HOUR && windowSeconds <= 28 * HOUR) return "daily";
-  if (windowSeconds >= 6 * DAY && windowSeconds <= 8 * DAY) return "weekly";
-  if (windowSeconds >= 28 * DAY && windowSeconds <= 31 * DAY) return "monthly";
-  return null;
-}
 
 /** Compact duration label such as "5h" or "7d". */
 export function windowDurationLabel(windowSeconds: number): string {

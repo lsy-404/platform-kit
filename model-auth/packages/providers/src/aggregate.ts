@@ -1,3 +1,5 @@
+import { parseGatewaySources, type GatewaySources } from "@model-auth/core";
+
 export interface AggregateModel {
   readonly id: string;
   readonly [field: string]: unknown;
@@ -31,6 +33,13 @@ export function createAggregateApi(endpoint: string, apiKey: string, fetchImpl: 
         if (!models.has(row.id)) models.set(row.id, row);
       }
       return [...models.values()];
+    },
+    /** Resolves null when the gateway publishes no source document. */
+    async listSources(signal?: AbortSignal): Promise<GatewaySources | null> {
+      const response = await fetchImpl(apiBase + "/sources", { headers: { authorization }, redirect: "error", signal: signal ?? null });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`Gateway source document returned HTTP ${response.status}.`);
+      return parseGatewaySources(await response.json());
     },
     createResponse(body: { model: string; [field: string]: unknown }, options: { signal?: AbortSignal; sessionId?: string } = {}): Promise<Response> {
       const headers = new Headers({ authorization, "content-type": "application/json" });
