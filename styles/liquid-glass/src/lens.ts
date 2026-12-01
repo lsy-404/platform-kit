@@ -32,9 +32,10 @@ const lenses = new Map<string, Lens>();
 const maps = new Map<string, DrawnMap>();
 let nextId = 0;
 
-/** Whether this engine can lead a `backdrop-filter` with an SVG filter (Chromium can; others keep the material only). */
+/** Whether this engine draws an SVG filter leading a `backdrop-filter`: WebKit accepts one in CSS.supports() yet drops the whole filter, frost included, so only Chromium qualifies. */
 export function liquidGlassSupported(): boolean {
-  return typeof CSS !== "undefined" && CSS.supports("backdrop-filter", "url(#pk-lens) blur(1px)")
+  return typeof navigator !== "undefined" && navigator.vendor === "Google Inc."
+    && typeof CSS !== "undefined" && CSS.supports("backdrop-filter", "url(#pk-lens) blur(1px)")
     && typeof ResizeObserver !== "undefined";
 }
 

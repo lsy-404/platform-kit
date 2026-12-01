@@ -11,7 +11,8 @@ and only the band along its rim refracts the page behind it.
 - **Materials** — `.pk-glass` for cards, panels and chart backgrounds (fill, stroke, edge light, a masked rim
   gradient) and `.pk-glass-field` for inputs, selects and search boxes (inset rim light, no pseudo-element).
 - **Fallbacks** — forced colors, more contrast and reduced transparency get an opaque surface and no lens; engines
-  that cannot lead `backdrop-filter` with an SVG filter keep the material without the lens.
+  other than Chromium keep the material and its frost without the lens, since WebKit (Safari, every iOS browser)
+  accepts an SVG filter in `backdrop-filter` but then drops the whole filter.
 
 ## Install
 
