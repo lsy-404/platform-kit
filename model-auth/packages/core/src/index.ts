@@ -1124,11 +1124,6 @@ export function parseGatewaySources(payload: unknown): GatewaySources {
   return { observedAt: observed, control: gatewayControl(control), sources: data.map((row) => gatewaySource(row, seen)) };
 }
 
-/** Request header that tells the gateway what kind of work a call belongs to. */
-export const GATEWAY_INTERACTION_HEADER = "x-client-interaction";
-
-export type GatewayInteraction = "interactive" | "agent" | "background";
-
 export interface GatewayStop {
   readonly scope: GatewayStopScope;
   readonly stoppedAt: number | null;

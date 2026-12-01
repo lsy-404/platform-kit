@@ -45,6 +45,8 @@ An aggregate gateway publishes a source document at `GET {apiBase}/sources`: `{ 
 
 A source group is one entry that stands for several upstream accounts of one kind that publish the same model names. Its `accounts` field is the member count (a positive integer, otherwise `null`), its `models` and `protocols` are the union of the members', and its quota `windows` list every member's windows with ids prefixed by the account alias (`<alias>:<window id>`). A source that is not a group has `accounts: null`.
 
+`gatewaySourceUsage(source, { providerId, credentialId, observedAt })` converts one `GatewaySource` into a `ProviderUsageSnapshot`. Each quota window becomes an account-scoped `high` reliability window whose `kind` comes from `usageWindowKind(windowSeconds)`; a stale window is `unknown` with null percentages and a window with 0% remaining is `exhausted`. `balance` carries over, `plan` is the funding value, `renewsAt` and `validUntil` become `subscriptionRenewsAt` and `subscriptionExpiresAt`, and `status` is `ok` when the source reports a window or balance and `unknown` otherwise.
+
 ## Gateway stop
 
 The gateway owner can stop model calls for every key (`"all"`), every key of one account (`"principal"`) or one key (`"key"`). While a stop covers the calling key, inference requests and `GET /v1/models` answer HTTP 423 with header `X-Gateway-Stop: 1` and a body `{ "error": { "type": "gateway_stopped", "code": "client_stopped", "scope", "stoppedAt", "message" } }`; a stream that is already running is closed or ends with an SSE `error` event carrying the same `error` object. `GET /v1/sources` keeps answering 200 with `control.state` `"stopped"` and an empty `data`.
@@ -52,12 +54,6 @@ The gateway owner can stop model calls for every key (`"all"`), every key of one
 `parseGatewayStop(status, headers, body)` returns a `GatewayStop` (`scope`, `stoppedAt`, `message`) when the answer is HTTP 423 with `X-Gateway-Stop: 1`, or when `body` (a parsed JSON object or an SSE error payload) has `error.type` `"gateway_stopped"` or `error.code` `"client_stopped"`; it returns `null` for anything else. `headers` may be `null`. `GatewayStoppedError` extends `Error`, has the name `"GatewayStoppedError"` and carries the `stop` for clients to throw.
 
 A client must treat a stop as final for the session: it does not retry, and it does not fail over to another credential, model or device. It resumes only after a sources read reports `control.state` `"active"`.
-
-## Interaction class
-
-`GATEWAY_INTERACTION_HEADER` (`"x-client-interaction"`) names the request header that tells the gateway what kind of work a call belongs to, and `GatewayInteraction` is `"interactive"` (a person is waiting on the response), `"agent"` (work a person started and follows) or `"background"` (unattended or scheduled work). An absent or unknown value counts as `"agent"`. Gateways route personal-subscription sources only to the classes they allow.
-
-`gatewaySourceUsage(source, { providerId, credentialId, observedAt })` converts one `GatewaySource` into a `ProviderUsageSnapshot`. Each quota window becomes an account-scoped `high` reliability window whose `kind` comes from `usageWindowKind(windowSeconds)`; a stale window is `unknown` with null percentages and a window with 0% remaining is `exhausted`. `balance` carries over, `plan` is the funding value, `renewsAt` and `validUntil` become `subscriptionRenewsAt` and `subscriptionExpiresAt`, and `status` is `ok` when the source reports a window or balance and `unknown` otherwise.
 
 ## Pacing usage reads
 

@@ -1,6 +1,6 @@
 {
   "name": "@model-auth/providers",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "Host-side AI provider access, authentication, requests and usage queries.",
   "type": "module",
   "main": "./dist/index.js",
@@ -125,7 +125,7 @@
     "tough-cookie": "6.0.2"
   },
   "peerDependencies": {
-    "@model-auth/core": "^0.15.0"
+    "@model-auth/core": "^0.16.0"
   },
   "devDependencies": {
     "@model-auth/core": "workspace:*"

@@ -1,9 +1,7 @@
 import {
-  GATEWAY_INTERACTION_HEADER,
   GatewayStoppedError,
   parseGatewaySources,
   parseGatewayStop,
-  type GatewayInteraction,
   type GatewaySources,
 } from "@model-auth/core";
 
@@ -55,10 +53,9 @@ export function createAggregateApi(endpoint: string, apiKey: string, fetchImpl: 
       if (!response.ok) throw new Error(`Gateway source document returned HTTP ${response.status}.`);
       return parseGatewaySources(await response.json());
     },
-    createResponse(body: { model: string; [field: string]: unknown }, options: { signal?: AbortSignal; sessionId?: string; interaction?: GatewayInteraction } = {}): Promise<Response> {
+    createResponse(body: { model: string; [field: string]: unknown }, options: { signal?: AbortSignal; sessionId?: string} = {}): Promise<Response> {
       const headers = new Headers({ authorization, "content-type": "application/json" });
       if (options.sessionId) headers.set("session-id", options.sessionId);
-      if (options.interaction) headers.set(GATEWAY_INTERACTION_HEADER, options.interaction);
       return fetchImpl(apiBase + "/responses", { method: "POST", headers, body: JSON.stringify(body), redirect: "error", signal: options.signal ?? null });
     },
   };
