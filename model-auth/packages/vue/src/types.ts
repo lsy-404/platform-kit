@@ -55,6 +55,7 @@ export interface CredentialUsageWindow {
   limit?: number | null;
   remaining?: number | null;
   unit?: string | null;
+  account?: string;
 }
 
 export type CredentialUsageEstimateSource = "configured" | "learned" | "unknown";
@@ -115,7 +116,7 @@ export interface CredentialUsage {
   subscriptionExpiresAt?: number | null;
   metadataError?: string | null;
   windows: CredentialUsageWindow[];
-  balance: { amount: number; unit: string; funded?: boolean } | null;
+  balance: { amount: number; unit: string; total?: number; funded?: boolean } | null;
   extraUsage?: CredentialUsageExtraUsage | null;
   estimate?: CredentialUsageEstimate | null;
   /** "estimated" when a window was rolled forward past its reset since the reading was observed. */

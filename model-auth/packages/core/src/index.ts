@@ -886,11 +886,15 @@ export interface ProviderUsageWindow {
   readonly limit?: number | null;
   readonly remaining?: number | null;
   readonly unit?: string | null;
+  /** Member account this window belongs to when the source is a group. */
+  readonly account?: string;
 }
 
 export interface ProviderUsageBalance {
   readonly amount: number;
   readonly unit: string;
+  /** The allotment of the current cycle in the same unit, when the source has a fixed one. */
+  readonly total?: number;
   /** False for a pool that was never funded; absent when the provider cannot tell. */
   readonly funded?: boolean;
 }
@@ -1000,11 +1004,23 @@ export interface GatewayQuotaWindow {
   readonly resetsAt: number | null;
   /** True when the measurement is too old to trust. */
   readonly stale: boolean;
+  /** Member alias this window belongs to when the source is a group. */
+  readonly account: string | null;
+  /** What the window limits when a source has several limits of the same length. */
+  readonly label: string | null;
 }
 
 export interface GatewayAmount {
   readonly amount: number;
   readonly unit: string;
+  /** The allotment of the current cycle in the same unit; only on a balance. */
+  readonly total: number | null;
+}
+
+export interface GatewayMember {
+  readonly account: string;
+  readonly label: string | null;
+  readonly status: GatewaySourceStatus;
 }
 
 export interface GatewaySource {
@@ -1022,6 +1038,8 @@ export interface GatewaySource {
   readonly validUntil: number | null;
   /** Member count when the entry is a group of upstream accounts. */
   readonly accounts: number | null;
+  /** One entry per member account when the entry is a group. */
+  readonly members: readonly GatewayMember[];
 }
 
 export type GatewayStopScope = "all" | "principal" | "key";
@@ -1046,16 +1064,30 @@ function gatewayTime(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 8.64e15 ? value : null;
 }
 
+function gatewayText(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text && text.length <= max ? text : null;
+}
+
 function gatewayAmount(value: unknown): GatewayAmount | null {
   if (!value || typeof value !== "object") return null;
-  const { amount, unit } = value as Record<string, unknown>;
+  const { amount, unit, total } = value as Record<string, unknown>;
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || typeof unit !== "string" || !unit.trim()) return null;
-  return { amount, unit: unit.trim() };
+  return { amount, unit: unit.trim(), total: typeof total === "number" && Number.isFinite(total) && total >= amount ? total : null };
+}
+
+function gatewayMember(value: unknown): GatewayMember | null {
+  if (!value || typeof value !== "object") return null;
+  const { account, label, status } = value as Record<string, unknown>;
+  const alias = gatewayText(account, 100);
+  if (!alias || typeof status !== "string" || !GATEWAY_SOURCE_STATUSES.includes(status)) return null;
+  return { account: alias, label: gatewayText(label, 80), status: status as GatewaySourceStatus };
 }
 
 function gatewayWindow(value: unknown): GatewayQuotaWindow | null {
   if (!value || typeof value !== "object") return null;
-  const { id, remainingPercent, windowMinutes, resetsAt, stale } = value as Record<string, unknown>;
+  const { id, remainingPercent, windowMinutes, resetsAt, stale, account, label } = value as Record<string, unknown>;
   if (typeof id !== "string" || !id.trim() || typeof remainingPercent !== "number" || !Number.isFinite(remainingPercent) || remainingPercent < 0 || remainingPercent > 100) return null;
   return {
     id: id.trim(),
@@ -1063,6 +1095,8 @@ function gatewayWindow(value: unknown): GatewayQuotaWindow | null {
     windowMinutes: typeof windowMinutes === "number" && Number.isInteger(windowMinutes) && windowMinutes > 0 ? windowMinutes : null,
     resetsAt: gatewayTime(resetsAt),
     stale: stale === true,
+    account: gatewayText(account, 100),
+    label: gatewayText(label, 60),
   };
 }
 
@@ -1079,10 +1113,15 @@ function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
     const window = gatewayWindow(candidate);
     if (window && !windows.has(window.id)) windows.set(window.id, window);
   }
+  const members = new Map<string, GatewayMember>();
+  for (const candidate of Array.isArray(row.members) ? row.members : []) {
+    const member = gatewayMember(candidate);
+    if (member && !members.has(member.account)) members.set(member.account, member);
+  }
   return {
     id: row.id,
     provider: row.provider,
-    name: typeof row.name === "string" && row.name.trim() ? row.name.trim() : row.id,
+    name: gatewayText(row.name, 80) ?? row.id,
     status: row.status as GatewaySourceStatus,
     funding: typeof row.funding === "string" && GATEWAY_FUNDING.includes(row.funding) ? row.funding as GatewayFunding : null,
     models: [...new Set(row.models as string[])],
@@ -1093,6 +1132,7 @@ function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
     renewsAt: gatewayTime(row.renewsAt),
     validUntil: gatewayTime(row.validUntil),
     accounts: typeof row.accounts === "number" && Number.isInteger(row.accounts) && row.accounts > 0 ? row.accounts : null,
+    members: [...members.values()],
   };
 }
 
@@ -1165,7 +1205,7 @@ export function gatewaySourceUsage(
     const usedPercent = known ? 100 - window.remainingPercent : null;
     return {
       id: window.id,
-      label: window.id,
+      label: window.label ?? window.id,
       scope: "account",
       modelFamilies: [],
       status: !known ? "unknown" : window.remainingPercent === 0 ? "exhausted" : "known",
@@ -1176,6 +1216,7 @@ export function gatewaySourceUsage(
       remainingPercent: known ? window.remainingPercent : null,
       resetAt: window.resetsAt,
       ...(windowSeconds === null ? {} : { windowSeconds }),
+      ...(window.account === null ? {} : { account: window.account }),
     };
   });
   return {
@@ -1186,7 +1227,7 @@ export function gatewaySourceUsage(
     subscriptionRenewsAt: source.renewsAt,
     subscriptionExpiresAt: source.validUntil,
     windows,
-    balance: source.balance ? { amount: source.balance.amount, unit: source.balance.unit } : null,
+    balance: source.balance ? { amount: source.balance.amount, unit: source.balance.unit, ...(source.balance.total === null ? {} : { total: source.balance.total }) } : null,
     fetchedAtUtc: new Date(target.observedAt).toISOString(),
     error: null,
   };
