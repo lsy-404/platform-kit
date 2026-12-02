@@ -933,6 +933,8 @@ export interface ProviderUsageSnapshot {
   readonly credentialId: string;
   readonly status: ProviderUsageStatus;
   readonly plan: string | null;
+  /** How use is paid for (included, gift or paid) when the reading comes from an aggregate gateway. */
+  readonly funding?: string | null;
   readonly planMultiplier?: number | null;
   /** Provider tier value as reported, kept when it has no numeric multiplier. */
   readonly planTier?: string | null;
@@ -1021,6 +1023,8 @@ export interface GatewayMember {
   readonly account: string;
   readonly label: string | null;
   readonly status: GatewaySourceStatus;
+  readonly plan: string | null;
+  readonly planMultiplier: number | null;
 }
 
 export interface GatewaySource {
@@ -1029,6 +1033,9 @@ export interface GatewaySource {
   readonly name: string;
   readonly status: GatewaySourceStatus;
   readonly funding: GatewayFunding | null;
+  /** Subscription plan as a lower-case id; for a group, present only when every member is on it. */
+  readonly plan: string | null;
+  readonly planMultiplier: number | null;
   readonly models: readonly string[];
   readonly protocols: readonly GatewayProtocol[];
   readonly balance: GatewayAmount | null;
@@ -1057,6 +1064,7 @@ export interface GatewaySources {
 const GATEWAY_SOURCE_STATUSES: readonly string[] = ["active", "unavailable", "denied"];
 const GATEWAY_FUNDING: readonly string[] = ["included", "gift", "paid"];
 const GATEWAY_PROTOCOLS: readonly string[] = ["openai-responses", "openai-completions", "anthropic-messages"];
+const GATEWAY_PLAN = /^[a-z0-9][a-z0-9._-]*$/;
 const GATEWAY_SOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const GATEWAY_PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -1070,6 +1078,14 @@ function gatewayText(value: unknown, max: number): string | null {
   return text && text.length <= max ? text : null;
 }
 
+function gatewayPlan(value: unknown): string | null {
+  return typeof value === "string" && value.length <= 40 && GATEWAY_PLAN.test(value) ? value : null;
+}
+
+function gatewayMultiplier(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 100 ? value : null;
+}
+
 function gatewayAmount(value: unknown): GatewayAmount | null {
   if (!value || typeof value !== "object") return null;
   const { amount, unit, total } = value as Record<string, unknown>;
@@ -1079,10 +1095,10 @@ function gatewayAmount(value: unknown): GatewayAmount | null {
 
 function gatewayMember(value: unknown): GatewayMember | null {
   if (!value || typeof value !== "object") return null;
-  const { account, label, status } = value as Record<string, unknown>;
+  const { account, label, status, plan, planMultiplier } = value as Record<string, unknown>;
   const alias = gatewayText(account, 100);
   if (!alias || typeof status !== "string" || !GATEWAY_SOURCE_STATUSES.includes(status)) return null;
-  return { account: alias, label: gatewayText(label, 80), status: status as GatewaySourceStatus };
+  return { account: alias, label: gatewayText(label, 80), status: status as GatewaySourceStatus, plan: gatewayPlan(plan), planMultiplier: gatewayMultiplier(planMultiplier) };
 }
 
 function gatewayWindow(value: unknown): GatewayQuotaWindow | null {
@@ -1124,6 +1140,8 @@ function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
     name: gatewayText(row.name, 80) ?? row.id,
     status: row.status as GatewaySourceStatus,
     funding: typeof row.funding === "string" && GATEWAY_FUNDING.includes(row.funding) ? row.funding as GatewayFunding : null,
+    plan: gatewayPlan(row.plan),
+    planMultiplier: gatewayMultiplier(row.planMultiplier),
     models: [...new Set(row.models as string[])],
     protocols: Array.isArray(row.protocols) ? [...new Set(row.protocols.filter((protocol): protocol is GatewayProtocol => GATEWAY_PROTOCOLS.includes(protocol)))] : [],
     balance: gatewayAmount(row.balance),
@@ -1223,7 +1241,9 @@ export function gatewaySourceUsage(
     providerId: target.providerId,
     credentialId: target.credentialId,
     status: windows.length > 0 || source.balance ? "ok" : "unknown",
-    plan: source.funding,
+    plan: source.plan ?? source.funding,
+    funding: source.funding,
+    ...(source.planMultiplier === null ? {} : { planMultiplier: source.planMultiplier }),
     subscriptionRenewsAt: source.renewsAt,
     subscriptionExpiresAt: source.validUntil,
     windows,

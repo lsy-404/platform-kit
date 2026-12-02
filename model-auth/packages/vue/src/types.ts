@@ -109,6 +109,7 @@ export interface CredentialUsage {
   credentialId: string;
   status: "ok" | "unknown" | "error";
   plan: string | null;
+  funding?: string | null;
   planMultiplier?: number | null;
   planTier?: string | null;
   billingInterval?: string | null;
