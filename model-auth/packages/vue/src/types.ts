@@ -118,6 +118,7 @@ export interface CredentialUsage {
   metadataError?: string | null;
   windows: CredentialUsageWindow[];
   balance: { amount: number; unit: string; total?: number; funded?: boolean } | null;
+  credits?: { id: string; remaining: number; total: number; unit: string; issuedAt: number; expiresAt: number }[];
   extraUsage?: CredentialUsageExtraUsage | null;
   estimate?: CredentialUsageEstimate | null;
   /** "estimated" when a window was rolled forward past its reset since the reading was observed. */

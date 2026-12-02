@@ -890,6 +890,16 @@ export interface ProviderUsageWindow {
   readonly account?: string;
 }
 
+/** One dated credit lot of a balance; amounts are in `unit`, times are Unix milliseconds. */
+export interface GatewayCredit {
+  readonly id: string;
+  readonly remaining: number;
+  readonly total: number;
+  readonly unit: string;
+  readonly issuedAt: number;
+  readonly expiresAt: number;
+}
+
 export interface ProviderUsageBalance {
   readonly amount: number;
   readonly unit: string;
@@ -944,6 +954,8 @@ export interface ProviderUsageSnapshot {
   readonly metadataError?: string | null;
   readonly windows: readonly ProviderUsageWindow[];
   readonly balance: ProviderUsageBalance | null;
+  /** Dated credit lots behind the balance, soonest expiry first, when an aggregate gateway lists them. */
+  readonly credits?: readonly GatewayCredit[];
   /** Null when the provider reports no extra-usage block. */
   readonly extraUsage?: ProviderUsageExtraUsage | null;
   readonly estimate?: ProviderUsageEstimate | null;
@@ -1040,6 +1052,8 @@ export interface GatewaySource {
   readonly protocols: readonly GatewayProtocol[];
   readonly balance: GatewayAmount | null;
   readonly spent: GatewayAmount | null;
+  /** Dated credit lots in the gateway's order; empty when the gateway lists none. */
+  readonly credits: readonly GatewayCredit[];
   readonly windows: readonly GatewayQuotaWindow[];
   readonly renewsAt: number | null;
   readonly validUntil: number | null;
@@ -1064,6 +1078,7 @@ export interface GatewaySources {
 const GATEWAY_SOURCE_STATUSES: readonly string[] = ["active", "unavailable", "denied"];
 const GATEWAY_FUNDING: readonly string[] = ["included", "gift", "paid"];
 const GATEWAY_PROTOCOLS: readonly string[] = ["openai-responses", "openai-completions", "anthropic-messages"];
+const GATEWAY_CREDIT_LIMIT = 32;
 const GATEWAY_PLAN = /^[a-z0-9][a-z0-9._-]*$/;
 const GATEWAY_SOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const GATEWAY_PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,99}$/;
@@ -1091,6 +1106,18 @@ function gatewayAmount(value: unknown): GatewayAmount | null {
   const { amount, unit, total } = value as Record<string, unknown>;
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || typeof unit !== "string" || !unit.trim()) return null;
   return { amount, unit: unit.trim(), total: typeof total === "number" && Number.isFinite(total) && total >= amount ? total : null };
+}
+
+function gatewayCredit(value: unknown): GatewayCredit | null {
+  if (!value || typeof value !== "object") return null;
+  const { id, remaining, total, unit, issuedAt, expiresAt } = value as Record<string, unknown>;
+  const lot = gatewayText(id, 64);
+  const label = gatewayText(unit, 100);
+  const issued = gatewayTime(issuedAt);
+  const expires = gatewayTime(expiresAt);
+  if (!lot || !label || issued === null || expires === null || issued >= expires) return null;
+  if (typeof remaining !== "number" || typeof total !== "number" || !Number.isFinite(remaining) || !Number.isFinite(total) || total <= 0 || remaining < 0 || remaining > total) return null;
+  return { id: lot, remaining, total, unit: label, issuedAt: issued, expiresAt: expires };
 }
 
 function gatewayMember(value: unknown): GatewayMember | null {
@@ -1134,6 +1161,11 @@ function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
     const member = gatewayMember(candidate);
     if (member && !members.has(member.account)) members.set(member.account, member);
   }
+  const credits = new Map<string, GatewayCredit>();
+  for (const candidate of Array.isArray(row.credits) ? row.credits : []) {
+    const credit = gatewayCredit(candidate);
+    if (credit && !credits.has(credit.id) && credits.size < GATEWAY_CREDIT_LIMIT) credits.set(credit.id, credit);
+  }
   return {
     id: row.id,
     provider: row.provider,
@@ -1146,6 +1178,7 @@ function gatewaySource(value: unknown, seen: Set<string>): GatewaySource {
     protocols: Array.isArray(row.protocols) ? [...new Set(row.protocols.filter((protocol): protocol is GatewayProtocol => GATEWAY_PROTOCOLS.includes(protocol)))] : [],
     balance: gatewayAmount(row.balance),
     spent: gatewayAmount(row.spent),
+    credits: [...credits.values()],
     windows: [...windows.values()],
     renewsAt: gatewayTime(row.renewsAt),
     validUntil: gatewayTime(row.validUntil),
@@ -1248,6 +1281,7 @@ export function gatewaySourceUsage(
     subscriptionExpiresAt: source.validUntil,
     windows,
     balance: source.balance ? { amount: source.balance.amount, unit: source.balance.unit, ...(source.balance.total === null ? {} : { total: source.balance.total }) } : null,
+    ...(source.credits.length === 0 ? {} : { credits: source.credits }),
     fetchedAtUtc: new Date(target.observedAt).toISOString(),
     error: null,
   };
