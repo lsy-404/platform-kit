@@ -45,6 +45,8 @@ export type CredentialUsageErrorCode = "signed-out" | "rate-limited" | "server-e
 export interface CredentialUsageWindow {
   id: string;
   label: string;
+  scope?: "account" | "model-family" | "model";
+  modelFamilies?: string[];
   kind?: CredentialUsageWindowKind | null;
   status?: CredentialUsageWindowStatus;
   windowSeconds?: number;

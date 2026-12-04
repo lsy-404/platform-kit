@@ -1022,6 +1022,8 @@ export interface GatewayQuotaWindow {
   readonly account: string | null;
   /** What the window limits when a source has several limits of the same length. */
   readonly label: string | null;
+  /** Model families the window limits; null when it limits every model of the source. */
+  readonly families: readonly string[] | null;
 }
 
 export interface GatewayAmount {
@@ -1079,6 +1081,8 @@ const GATEWAY_SOURCE_STATUSES: readonly string[] = ["active", "unavailable", "de
 const GATEWAY_FUNDING: readonly string[] = ["included", "gift", "paid"];
 const GATEWAY_PROTOCOLS: readonly string[] = ["openai-responses", "openai-completions", "anthropic-messages"];
 const GATEWAY_CREDIT_LIMIT = 32;
+const GATEWAY_FAMILY_LIMIT = 8;
+const GATEWAY_FAMILY = /^[a-z0-9][a-z0-9.]{0,39}$/;
 const GATEWAY_PLAN = /^[a-z0-9][a-z0-9._-]*$/;
 const GATEWAY_SOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const GATEWAY_PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,99}$/;
@@ -1120,6 +1124,12 @@ function gatewayCredit(value: unknown): GatewayCredit | null {
   return { id: lot, remaining, total, unit: label, issuedAt: issued, expiresAt: expires };
 }
 
+function gatewayFamilies(value: unknown): readonly string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > GATEWAY_FAMILY_LIMIT) return null;
+  if (value.some((family) => typeof family !== "string" || !GATEWAY_FAMILY.test(family)) || new Set(value).size !== value.length) return null;
+  return value;
+}
+
 function gatewayMember(value: unknown): GatewayMember | null {
   if (!value || typeof value !== "object") return null;
   const { account, label, status, plan, planMultiplier } = value as Record<string, unknown>;
@@ -1130,7 +1140,7 @@ function gatewayMember(value: unknown): GatewayMember | null {
 
 function gatewayWindow(value: unknown): GatewayQuotaWindow | null {
   if (!value || typeof value !== "object") return null;
-  const { id, remainingPercent, windowMinutes, resetsAt, stale, account, label } = value as Record<string, unknown>;
+  const { id, remainingPercent, windowMinutes, resetsAt, stale, account, label, families } = value as Record<string, unknown>;
   if (typeof id !== "string" || !id.trim() || typeof remainingPercent !== "number" || !Number.isFinite(remainingPercent) || remainingPercent < 0 || remainingPercent > 100) return null;
   return {
     id: id.trim(),
@@ -1140,6 +1150,7 @@ function gatewayWindow(value: unknown): GatewayQuotaWindow | null {
     stale: stale === true,
     account: gatewayText(account, 100),
     label: gatewayText(label, 60),
+    families: gatewayFamilies(families),
   };
 }
 
@@ -1246,6 +1257,14 @@ export function parseGatewayStop(
 }
 
 /** Converts one gateway source into a usage snapshot for the credential that reads it. */
+/** Whether a window limits a published model id (`<source>/<model>`, or a bare model name); a null `families` limits every model. */
+export function gatewayWindowLimitsModel(modelId: string, families: readonly string[] | null): boolean {
+  if (families === null) return true;
+  const slash = modelId.indexOf("/");
+  const model = (slash < 0 ? modelId : modelId.slice(slash + 1)).toLowerCase();
+  return families.some((family) => model === family || model.startsWith(`${family}-`) || model.endsWith(`-${family}`) || model.includes(`-${family}-`));
+}
+
 export function gatewaySourceUsage(
   source: GatewaySource,
   target: { providerId: string; credentialId: string; observedAt: number },
@@ -1257,8 +1276,8 @@ export function gatewaySourceUsage(
     return {
       id: window.id,
       label: window.label ?? window.id,
-      scope: "account",
-      modelFamilies: [],
+      scope: window.families === null ? "account" : "model-family",
+      modelFamilies: window.families ?? [],
       status: !known ? "unknown" : window.remainingPercent === 0 ? "exhausted" : "known",
       usedRatio: usedPercent === null ? null : usedPercent / 100,
       reliability: "high",
