@@ -60,6 +60,7 @@
   font-weight: 600;
 }
 .fluent-slider__label { font-weight: 400; }
+.fluent-required { padding-inline-start: 4px; color: var(--fluent-danger); }
 .fluent-slider { gap: 4px; }
 .fluent-field__input {
   min-height: 32px;

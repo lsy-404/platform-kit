@@ -131,6 +131,8 @@ export const FluentPopover = defineComponent({
     portal: { type: Object as PropType<HTMLElement | null>, default: null },
     role: { type: String, default: "dialog" },
     focusOnOpen: { type: Boolean, default: true },
+    /** Limits the panel to the room beside its anchor and scrolls what does not fit. */
+    fit: Boolean,
   },
   emits: ["update:open", "close"],
   setup(props, { emit, slots, attrs: elementAttrs }) {
@@ -141,6 +143,7 @@ export const FluentPopover = defineComponent({
       left: number;
       top: number;
       maxWidth: number | null;
+      maxHeight?: number;
       placed: boolean;
       side: "top" | "bottom";
     }>({ left: 0, top: 0, maxWidth: null, placed: false, side: "bottom" });
@@ -155,6 +158,7 @@ export const FluentPopover = defineComponent({
         position.value.maxWidth === null
           ? undefined
           : `${position.value.maxWidth}px`,
+      maxHeight: position.value.maxHeight === undefined ? undefined : `${position.value.maxHeight}px`,
       visibility: position.value.placed ? "visible" : "hidden",
     }));
     const close = () => {
@@ -167,11 +171,16 @@ export const FluentPopover = defineComponent({
       if (!props.anchor || !panel.value) return;
       const anchor = props.anchor.getBoundingClientRect();
       panel.value.style.setProperty("--fluent-anchor-width", `${anchor.width}px`);
+      const frame = panel.value.offsetHeight - panel.value.clientHeight;
       position.value = {
         ...placeAnchored(
           anchor,
-          { width: panel.value.offsetWidth, height: panel.value.offsetHeight },
+          // The natural height, which a fitted panel's own limit would otherwise hide.
+          { width: panel.value.offsetWidth, height: panel.value.scrollHeight + frame },
           { width: window.innerWidth, height: window.innerHeight },
+          6,
+          8,
+          props.fit,
         ),
         placed: true,
       };
@@ -256,7 +265,7 @@ export const FluentPopover = defineComponent({
         mergeProps({
           ref: panel,
           popover: "manual",
-          class: "fluent-popover",
+          class: ["fluent-popover", { "fluent-popover--fit": props.fit }],
           role: props.role,
           tabindex: -1,
           "aria-label": props.label,

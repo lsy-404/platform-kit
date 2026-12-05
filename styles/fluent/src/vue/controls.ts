@@ -45,6 +45,11 @@ export function sliderPercentage(
 
 let nextFilePickerId = 1;
 
+/** The asterisk after a required control's label; the control itself carries `required` for assistive technology. */
+export function requiredMark(required: boolean) {
+  return required ? h("span", { class: "fluent-required", "aria-hidden": "true" }, "*") : null;
+}
+
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value;
 }
@@ -170,6 +175,7 @@ export const FluentField = defineComponent({
     readonly: Boolean,
     invalid: Boolean,
     multiline: Boolean,
+    required: Boolean,
     placeholder: String,
     type: { type: String, default: "text" },
   },
@@ -177,7 +183,7 @@ export const FluentField = defineComponent({
   setup(props, { attrs, emit }) {
     return () =>
       h("label", { class: "fluent-field" }, [
-        h("span", { class: "fluent-field__label" }, props.label),
+        h("span", { class: "fluent-field__label" }, [props.label, requiredMark(props.required)]),
         h(
           props.multiline ? "textarea" : "input",
           mergeProps(attrs, {
@@ -186,6 +192,7 @@ export const FluentField = defineComponent({
             value: props.modelValue,
             disabled: props.disabled,
             readonly: props.readonly,
+            required: props.required,
             placeholder: props.placeholder,
             "aria-invalid": props.invalid || undefined,
             "data-invalid": props.invalid || undefined,
@@ -207,6 +214,7 @@ function stringFieldVariant(name: string, type: "password" | "text", multiline =
       disabled: Boolean,
       readonly: Boolean,
       invalid: Boolean,
+      required: Boolean,
       placeholder: String,
     },
     emits: ["update:modelValue"],
@@ -233,6 +241,7 @@ export const FluentNumberField = defineComponent({
     disabled: Boolean,
     readonly: Boolean,
     invalid: Boolean,
+    required: Boolean,
     placeholder: String,
   },
   emits: ["update:modelValue"],
@@ -290,7 +299,7 @@ export const FluentFilePicker = defineComponent({
         class: ["fluent-file-picker", className],
         style,
       }, [
-        h("span", { class: "fluent-file-picker__label" }, props.label),
+        h("span", { class: "fluent-file-picker__label" }, [props.label, requiredMark(props.required)]),
         h("div", { class: "fluent-file-picker__actions" }, [
           h("input", {
             ref: input,

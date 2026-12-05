@@ -25,7 +25,7 @@ Use public release archive URLs in `package.json`. No private registry token or 
 ```json
 {
   "dependencies": {
-    "@lsypkg/fluent": "https://github.com/lsy-404/platform-kit/releases/download/fluent-v0.3.3/platform-kit-fluent-0.3.3.tgz",
+    "@lsypkg/fluent": "https://github.com/lsy-404/platform-kit/releases/download/fluent-v0.3.4/platform-kit-fluent-0.3.4.tgz",
     "@model-auth/core": "https://github.com/lsy-404/platform-kit/releases/download/model-auth-core-v0.13.0/model-auth-core-0.13.0.tgz",
     "@model-auth/providers": "https://github.com/lsy-404/platform-kit/releases/download/model-auth-providers-v0.31.0/model-auth-providers-0.31.0.tgz",
     "@model-auth/vue": "https://github.com/lsy-404/platform-kit/releases/download/model-auth-vue-v0.16.0/model-auth-vue-0.16.0.tgz"

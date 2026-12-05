@@ -12,7 +12,7 @@ import {
   type PropType,
 } from "vue";
 import { FluentPopover } from "./overlays.js";
-import type { FluentSelectOption } from "./controls.js";
+import { requiredMark, type FluentSelectOption } from "./controls.js";
 import { fluentIcon } from "./icon.js";
 
 export type FluentMenuItem = {
@@ -57,6 +57,7 @@ export const FluentSelect = defineComponent({
       default: () => [],
     },
     disabled: Boolean,
+    required: Boolean,
   },
   emits: ["update:modelValue", "change"],
   setup(props, { attrs, emit }) {
@@ -153,7 +154,7 @@ export const FluentSelect = defineComponent({
       onBeforeUnmount(() => { if (typeaheadTimer) clearTimeout(typeaheadTimer); });
     return () =>
       h("div", { class: ["fluent-select", { "fluent-select--open": open.value, "fluent-select--disabled": props.disabled }] }, [
-        props.label ? h("span", { id: `${id}-label`, class: "fluent-select__label" }, props.label) : null,
+        props.label ? h("span", { id: `${id}-label`, class: "fluent-select__label" }, [props.label, requiredMark(props.required)]) : null,
         h("button", mergeProps(attrs, {
           ref: trigger,
           id,
@@ -163,6 +164,7 @@ export const FluentSelect = defineComponent({
           disabled: props.disabled,
           "aria-labelledby": props.label ? `${id}-label` : attrs["aria-labelledby"],
           "aria-haspopup": "listbox",
+          "aria-required": props.required || undefined,
           "aria-expanded": String(open.value),
           "aria-controls": open.value ? `${id}-listbox` : undefined,
           "aria-activedescendant": open.value ? activeId.value : undefined,
@@ -180,6 +182,7 @@ export const FluentSelect = defineComponent({
           portal: trigger.value?.closest<HTMLDialogElement>("dialog[open]") ?? trigger.value?.ownerDocument.body ?? null,
           role: "presentation",
           focusOnOpen: false,
+          fit: true,
           restoreFocusOnClose: restoreFocus.value,
           "onUpdate:open": (next: boolean) => { if (!next) close(); },
         }, {

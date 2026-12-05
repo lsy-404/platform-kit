@@ -57,6 +57,7 @@
   border-radius: var(--fluent-panel-radius);
   box-shadow: var(--fluent-shadow);
 }
+.fluent-popover--fit { overflow-y: auto; overscroll-behavior: contain; }
 .fluent-popover[data-fluent-menu-motion="slide"] {
   animation: fluent-popover-slide-bottom var(--fluent-fast) var(--fluent-ease);
 }

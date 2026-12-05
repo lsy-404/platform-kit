@@ -15,15 +15,21 @@ export interface AnchoredPosition {
   top: number;
   side: AnchorSide;
   maxWidth: number;
+  /** Room on the chosen side; set only when the panel is fitted to it. */
+  maxHeight?: number;
 }
 
-/** Position a panel below its anchor, flipping above it when that leaves more room; the panel keeps its natural height and may extend past the viewport. */
+/**
+ * Position a panel below its anchor, flipping above it when that leaves more room.
+ * The panel keeps its natural height and may extend past the viewport, unless `fit` limits it to the room on its side.
+ */
 export function placeAnchored(
   anchor: RectLike,
   panel: Pick<RectLike, "width" | "height">,
   viewport: ViewportLike,
   gap = 6,
   edge = 8,
+  fit = false,
 ): AnchoredPosition {
   const below = viewport.height - (anchor.top + anchor.height) - gap - edge;
   const above = anchor.top - gap - edge;
@@ -36,14 +42,17 @@ export function placeAnchored(
     edge,
     Math.min(unclampedLeft, viewport.width - width - edge),
   );
+  const room = Math.max(0, side === "bottom" ? below : above);
+  const height = fit ? Math.min(panel.height, room) : panel.height;
   const top =
     side === "bottom"
       ? anchor.top + anchor.height + gap
-      : anchor.top - panel.height - gap;
+      : anchor.top - height - gap;
   return {
     left: Math.round(left),
     top: Math.round(top),
     side,
     maxWidth: Math.floor(maxWidth),
+    ...(fit && { maxHeight: Math.floor(room) }),
   };
 }
