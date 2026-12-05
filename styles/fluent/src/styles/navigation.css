@@ -7,6 +7,14 @@
   padding: 4px;
   gap: 2px;
   scrollbar-gutter: stable;
+  box-sizing: border-box;
+  inline-size: 100%;
+  transition: inline-size var(--fluent-normal) var(--fluent-ease);
+}
+.fluent-navigation.is-collapsed {
+  inline-size: var(--fluent-navigation-rail-width, 48px);
+  overflow-x: hidden;
+  scrollbar-gutter: auto;
 }
 .fluent-navigation__item {
   position: relative;
@@ -53,16 +61,37 @@
   text-overflow: ellipsis;
 }
 .fluent-navigation__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding-inline-start: calc(12px + var(--fluent-navigation-depth, 0) * 31px);
 }
 .fluent-navigation__item.is-group {
-  display: flex;
-  align-items: center;
   gap: 8px;
 }
-.fluent-navigation__item.is-group .fluent-navigation__label {
+.fluent-navigation__icon,
+.fluent-navigation__glyph {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.fluent-navigation__glyph {
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+.fluent-navigation__item .fluent-navigation__label {
   flex: 1 1 auto;
   min-width: 0;
+  transition: opacity var(--fluent-fast) var(--fluent-ease);
+}
+.fluent-navigation.is-collapsed .fluent-navigation__item {
+  gap: 0;
+  padding-inline: 10px;
+}
+.fluent-navigation.is-collapsed .fluent-navigation__label {
+  flex: 0 0 0;
+  opacity: 0;
 }
 .fluent-navigation__chevron {
   flex: none;

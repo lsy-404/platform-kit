@@ -27,7 +27,7 @@
 .fluent-select__control:active:not(:disabled), .fluent-select--open .fluent-select__control { background: var(--fluent-control-pressed); }
 .fluent-select__control:disabled { opacity: 0.55; cursor: not-allowed; }
 .fluent-select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fluent-icon { display: block; flex: none; width: 16px; height: 16px; }
+.fluent-icon { display: block; flex: none; }
 .fluent-select__chevron { width: 16px; height: 16px; }
 .fluent-popover--select, .fluent-popover--menu { width: max-content; min-width: min(220px, calc(100vw - 16px)); max-width: min(420px, calc(100vw - 16px)); padding: 4px; }
 .fluent-popover--select { min-width: min(var(--fluent-anchor-width), calc(100vw - 16px)); max-width: none; }

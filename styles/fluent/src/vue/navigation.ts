@@ -10,11 +10,12 @@ import {
 } from "vue";
 import type { FluentEmphasis, FluentMotion } from "../theme.js";
 import { animateSelectionIndicator, captureSelectionIndicator } from "../behavior/selectionIndicator.js";
-import { fluentIcon } from "./icon.js";
+import { fluentIcon, type FluentIconName } from "./icon.js";
 
 export interface FluentNavigationItem {
   key: string;
   label: string;
+  icon?: FluentIconName;
   disabled?: boolean;
   children?: readonly FluentNavigationItem[];
 }
@@ -33,6 +34,7 @@ export const FluentNavigation = defineComponent({
     items: { type: Array as PropType<FluentNavigationItem[]>, required: true },
     modelValue: { type: String, required: true },
     label: { type: String, default: "Navigation" },
+    collapsed: { type: Boolean, default: false },
     motion: { type: String as PropType<FluentMotion>, default: undefined },
     emphasis: { type: String as PropType<FluentEmphasis>, default: undefined },
   },
@@ -183,6 +185,9 @@ export const FluentNavigation = defineComponent({
       const group = isGroup(item);
       const open = expanded.value.has(item.key);
       const marked = item.key === indicatorKey.value;
+      const rail = props.collapsed;
+      // Under a collapsed rail a nested item stands at the rail's own level.
+      const level = rail ? 0 : depth;
       const button = h(
         "button",
         {
@@ -194,7 +199,9 @@ export const FluentNavigation = defineComponent({
           type: "button",
           id: group ? idFor(item.key, "header") : undefined,
           class: ["fluent-navigation__item", { "is-selected": marked, "is-group": group }],
-          style: depth ? { "--fluent-navigation-depth": depth } : undefined,
+          style: level ? { "--fluent-navigation-depth": level } : undefined,
+          title: rail ? item.label : undefined,
+          "aria-label": rail ? item.label : undefined,
           disabled: item.disabled,
           "aria-current": !group && item.key === props.modelValue ? "page" : undefined,
           "aria-expanded": group ? String(open) : undefined,
@@ -207,8 +214,13 @@ export const FluentNavigation = defineComponent({
         },
         [
           marked ? h("span", { class: "fluent-navigation__indicator", "aria-hidden": "true" }) : null,
+          item.icon
+            ? fluentIcon(item.icon, "fluent-navigation__icon")
+            : rail
+              ? h("span", { class: "fluent-navigation__glyph", "aria-hidden": "true" }, Array.from(item.label)[0])
+              : null,
           h("span", { class: "fluent-navigation__label" }, item.label),
-          group ? fluentIcon("chevron-down", "fluent-navigation__chevron") : null,
+          group && !rail ? fluentIcon("chevron-down", "fluent-navigation__chevron") : null,
         ],
       );
       if (!group) return button;
@@ -232,7 +244,7 @@ export const FluentNavigation = defineComponent({
         "nav",
         {
           ref: root,
-          class: "fluent-navigation",
+          class: ["fluent-navigation", { "is-collapsed": props.collapsed }],
           "data-fluent-motion": props.motion,
           "data-fluent-emphasis": props.emphasis,
           "aria-label": props.label,
