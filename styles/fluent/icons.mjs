@@ -17,6 +17,19 @@ const icons = {
   "route": ["arrow_routing", 20],
   "panel-collapse": ["panel_left_contract", 20],
   "panel-expand": ["panel_left_expand", 20],
+  "key": ["key", 20],
+  "book": ["book", 20],
+  "code": ["code", 20],
+  "play": ["play", 20],
+  "shield": ["shield", 20],
+  "person": ["person", 20],
+  "music-note": ["music_note_1", 20],
+  "games": ["games", 20],
+  "plug": ["plug_connected", 20],
+  "data-usage": ["data_usage", 20],
+  "beaker": ["beaker", 20],
+  "document": ["document", 20],
+  "translate": ["translate", 20],
 };
 const data = {};
 for (const [name, [file, size]] of Object.entries(icons)) {
