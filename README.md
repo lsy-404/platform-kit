@@ -2,7 +2,7 @@
 
 Apache-2.0 theme and public AI access packages, distributed directly through this repository's GitHub Releases.
 
-**Fluent preview:** [showcase](https://lsy-404.github.io/platform-kit/) · [control catalog](https://lsy-404.github.io/platform-kit/catalog.html) — deployed to GitHub Pages from `main` and every `fluent-v*` release.
+**Fluent preview:** [showcase](https://lsy-404.github.io/platform-kit/) · [control catalog](https://lsy-404.github.io/platform-kit/catalog.html) — deployed to GitHub Pages from every push to `main`, which includes each `fluent-v*` release commit.
 
 | Package | Contents |
 | --- | --- |

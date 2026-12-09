@@ -2,8 +2,6 @@ name: Publish Fluent preview
 on:
   push:
     branches: [main]
-    tags:
-      - 'fluent-v*'
   workflow_dispatch:
 permissions:
   contents: read
