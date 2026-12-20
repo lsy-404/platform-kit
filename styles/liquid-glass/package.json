@@ -3,7 +3,7 @@
   "version": "0.2.3",
   "private": true,
   "type": "module",
-  "description": "Apache-2.0 NC liquid glass appearance pack: a rim-refracting lens and glass surface and field materials.",
+  "description": "Apache-2.0 under Responsible Source liquid glass appearance pack: a rim-refracting lens and glass surface and field materials.",
   "license": "SEE LICENSE IN LICENSE",
   "files": [
     "dist",

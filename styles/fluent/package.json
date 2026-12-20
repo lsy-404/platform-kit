@@ -3,7 +3,7 @@
   "version": "0.3.6",
   "private": true,
   "type": "module",
-  "description": "Apache-2.0 NC Fluent-style CSS, Vue controls, navigation, and overlays.",
+  "description": "Apache-2.0 under Responsible Source Fluent-style CSS, Vue controls, navigation, and overlays.",
   "license": "SEE LICENSE IN LICENSE",
   "files": [
     "dist",

@@ -1,6 +1,6 @@
 # Platform Kit Fluent
 
-Apache-2.0 NC Fluent-style CSS with Vue controls, navigation, and browser-native overlays.
+Apache-2.0 under Responsible Source Fluent-style CSS with Vue controls, navigation, and browser-native overlays.
 
 Live preview: [showcase](https://lsy-404.github.io/platform-kit/) and [control catalog](https://lsy-404.github.io/platform-kit/catalog.html), rebuilt on every push to `main`.
 
@@ -9,7 +9,7 @@ import { FluentButton, FluentTheme } from "@platform-kit/fluent/vue";
 import "@platform-kit/fluent/style.css";
 ```
 
-The source repository is public and releases are distributed as GitHub Release artifacts. `private: true` only prevents accidental npm publication; it does not restrict source use under Apache-2.0 NC.
+The source repository is public and releases are distributed as GitHub Release artifacts. `private: true` only prevents accidental npm publication; it does not restrict source use under Apache-2.0 under Responsible Source.
 
 `FluentTheme` supports `light`, `dark`, and `system` modes. Vue is a peer dependency.
 

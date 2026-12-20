@@ -2,7 +2,7 @@
   "name": "@platform-kit/ui-tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "Apache-2.0 NC semantic CSS theme tokens.",
+  "description": "Apache-2.0 under Responsible Source semantic CSS theme tokens.",
   "license": "SEE LICENSE IN LICENSE",
   "files": ["src/tokens.css", "README.md", "NOTICE", "LICENSE"],
   "sideEffects": ["**/*.css"],

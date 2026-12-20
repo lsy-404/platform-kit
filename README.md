@@ -1,6 +1,6 @@
 # Platform Kit
 
-Apache-2.0 NC theme and public AI access packages, distributed directly through this repository's GitHub Releases.
+Apache-2.0 under Responsible Source theme and public AI access packages, distributed directly through this repository's GitHub Releases.
 
 **Fluent preview:** [showcase](https://lsy-404.github.io/platform-kit/) · [control catalog](https://lsy-404.github.io/platform-kit/catalog.html) — deployed to GitHub Pages from every push to `main`, which includes each `fluent-v*` release commit.
 
@@ -69,4 +69,4 @@ This repository does not accept code contributions; pull requests are limited to
 
 ## License
 
-[Apache-2.0 NC](LICENSE).
+[Apache-2.0 under Responsible Source](LICENSE).

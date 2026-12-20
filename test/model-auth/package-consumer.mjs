@@ -34,7 +34,7 @@ for (const name of ["core", "vue", "providers"]) {
   const folder = join(consumer, "node_modules", "@model-auth", name);
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
   assert.equal(manifest.license, "SEE LICENSE IN LICENSE");
-  assert.ok(readFileSync(join(folder, "LICENSE"), "utf8").includes("LicenseRef-Apache-2.0-NC"));
+  assert.ok(readFileSync(join(folder, "LICENSE"), "utf8").includes("LicenseRef-Apache-2.0-under-RS"));
   assert.ok(!JSON.stringify(manifest.dependencies ?? {}).includes("workspace:"));
   for (const entry of Object.values(manifest.exports)) {
     for (const file of typeof entry === "string" ? [entry] : Object.values(entry)) assert.ok(existsSync(join(folder, file)), name + " missing export " + file);

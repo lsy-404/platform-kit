@@ -13,5 +13,5 @@ await build({
   target: "es2020",
   minify: true,
   legalComments: "none",
-  banner: { js: "/* @platform-kit/liquid-glass | Apache-2.0 NC; rim lens adapted from Shu Ding's Liquid Glass (MIT) */" },
+  banner: { js: "/* @platform-kit/liquid-glass | Apache-2.0 under Responsible Source; rim lens adapted from Shu Ding's Liquid Glass (MIT) */" },
 });
