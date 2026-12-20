@@ -39,7 +39,7 @@ await symlink(
   "dir",
 );
 const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
-assert.equal(pkg.license, "Apache-2.0");
+assert.equal(pkg.license, "SEE LICENSE IN LICENSE");
 assert.equal(pkg.private, true);
 await writeFile(
   join(run, "consumer.mjs"),

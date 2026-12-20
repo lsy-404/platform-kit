@@ -1,7 +1,7 @@
 {
   "name": "platform-kit",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "packageManager": "pnpm@10.17.1",
   "engines": {
     "node": ">=24"

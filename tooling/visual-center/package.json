@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Background-aware visual centroid estimates for RGBA images and SVG graphics.",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "files": [
     "dist",
     "README.md",

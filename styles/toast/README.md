@@ -1,6 +1,6 @@
 # Platform Kit Toast
 
-Apache-2.0 transient notifications: a framework-free store with focus-aware timing, a Vue host, a DOM host for pages without Vue, and one stylesheet for both.
+Apache-2.0 NC transient notifications: a framework-free store with focus-aware timing, a Vue host, a DOM host for pages without Vue, and one stylesheet for both.
 
 ```json
 {

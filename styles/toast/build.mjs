@@ -13,5 +13,5 @@ await build({
   target: "es2020",
   minify: true,
   legalComments: "none",
-  banner: { js: "/* @platform-kit/toast | Apache-2.0 */" },
+  banner: { js: "/* @platform-kit/toast | Apache-2.0 NC */" },
 });

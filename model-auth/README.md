@@ -27,4 +27,4 @@ The toolkit does not contain credentials or provider binaries. The providers pac
 
 ## License
 
-Licensed under [Apache-2.0](LICENSE). See [THIRD-PARTY.md](THIRD-PARTY.md) for bundled and runtime dependency notices.
+Licensed under [Apache-2.0 NC](LICENSE). See [THIRD-PARTY.md](THIRD-PARTY.md) for bundled and runtime dependency notices.

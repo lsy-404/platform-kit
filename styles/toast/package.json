@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Apache-2.0 toast store with a Vue host and a framework-free host.",
-  "license": "Apache-2.0",
+  "description": "Apache-2.0 NC toast store with a Vue host and a framework-free host.",
+  "license": "SEE LICENSE IN LICENSE",
   "files": [
     "dist",
     "README.md",

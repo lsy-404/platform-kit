@@ -45,7 +45,7 @@ assert.equal(providers.usageErrorSnapshot('p','a',new providers.UsageRequestErro
 for (const name of ['authorizeOpenAI', 'refreshOpenAI', 'authorizeWorkBuddy', 'authorizeTrae']) assert.equal(typeof providers[name], 'function', name);
 const openai = await import('@model-auth/providers/openai');
 assert.equal(openai.authorizeOpenAI, providers.authorizeOpenAI);
-for(const name of ['@lsypkg/fluent','@platform-kit/toast','@platform-kit/liquid-glass','@model-auth/core','@model-auth/providers','@model-auth/vue']) assert.match(readFileSync('node_modules/'+name+'/LICENSE','utf8'),/Apache License/);
+for(const name of ['@lsypkg/fluent','@platform-kit/toast','@platform-kit/liquid-glass','@model-auth/core','@model-auth/providers','@model-auth/vue']) assert.match(readFileSync('node_modules/'+name+'/LICENSE','utf8'),/LicenseRef-Apache-2\.0-NC/);
 console.log('Public release consumer imports and licenses passed.');`);
  execFileSync(process.execPath,['verify.mjs'],{cwd:fixture,stdio:'inherit'});
  await writeFile(resolve(fixture,'index.html'),'<div id="app"></div><script type="module" src="/main.js"></script>');

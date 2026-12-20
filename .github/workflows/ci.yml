@@ -101,5 +101,5 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; keeping published archives unchanged."
           else
-            gh release create "$RELEASE_TAG" "$archive" --verify-tag --title "$RELEASE_TAG" --notes "Apache-2.0 $PACKAGE_LABEL package archive. SHA-256: $checksum"
+            gh release create "$RELEASE_TAG" "$archive" --verify-tag --title "$RELEASE_TAG" --notes "Apache-2.0 NC $PACKAGE_LABEL package archive. SHA-256: $checksum"
           fi

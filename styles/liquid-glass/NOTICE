@@ -1,7 +1,7 @@
 Platform Kit Liquid Glass
 Copyright 2026 Platform Kit contributors.
 
-Released under the Apache License 2.0.
+Released under the Apache-2.0 NC.
 
 The rim displacement lens (src/map.ts, src/lens.ts) adapts the displacement-map
 approach of Shu Ding's Liquid Glass SVG shader:

@@ -79,4 +79,4 @@ Dark tokens are the default; `prefers-color-scheme: light` switches `:root` unle
 
 ## License
 
-Apache-2.0. The rim lens adapts MIT-licensed code by Shu Ding; see [NOTICE](NOTICE).
+Apache-2.0 NC. The rim lens adapts MIT-licensed code by Shu Ding; see [NOTICE](NOTICE).

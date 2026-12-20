@@ -33,8 +33,8 @@ runPnpm(["add", "--dir", consumer, "--ignore-scripts", ...files, "vue@3.5.42"]);
 for (const name of ["core", "vue", "providers"]) {
   const folder = join(consumer, "node_modules", "@model-auth", name);
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-  assert.equal(manifest.license, "Apache-2.0");
-  assert.ok(readFileSync(join(folder, "LICENSE"), "utf8").includes("Apache License"));
+  assert.equal(manifest.license, "SEE LICENSE IN LICENSE");
+  assert.ok(readFileSync(join(folder, "LICENSE"), "utf8").includes("LicenseRef-Apache-2.0-NC"));
   assert.ok(!JSON.stringify(manifest.dependencies ?? {}).includes("workspace:"));
   for (const entry of Object.values(manifest.exports)) {
     for (const file of typeof entry === "string" ? [entry] : Object.values(entry)) assert.ok(existsSync(join(folder, file)), name + " missing export " + file);
