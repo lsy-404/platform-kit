@@ -1,0 +1,20 @@
+{
+  "name": "@platform-kit/non-anthropic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Framework-free bilingual acknowledgment before Claude authorization.",
+  "license": "SEE LICENSE IN LICENSE",
+  "files": ["dist", "README.md", "NOTICE", "LICENSE"],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

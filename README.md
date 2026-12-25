@@ -9,6 +9,7 @@ Apache-2.0 under Responsible Source theme and public AI access packages, distrib
 | `@platform-kit/fluent` | Native Fluent themes, Vue controls, navigation and overlays; [usage](styles/fluent/README.md), [preview](https://lsy-404.github.io/platform-kit/) |
 | `@platform-kit/visual-center` | Background-aware pixel/SVG centroid estimates; [usage](tooling/visual-center/README.md) |
 | `@platform-kit/ui-tokens` | Lightweight CSS theme variables |
+| `@platform-kit/non-anthropic` | Bilingual acknowledgment before Claude authorization; [usage](styles/non-anthropic/README.md) |
 | `@platform-kit/toast` | Transient notifications with Vue and framework-free hosts; [usage](styles/toast/README.md) |
 | `@platform-kit/liquid-glass` | Liquid glass appearance pack: a rim-refracting lens with surface and field materials; [usage](styles/liquid-glass/README.md) |
 | `@platform-kit/appearance-check` | Development-time appearance checks with stable IDs, optional DESIGN.md token baselines, CLI and Vite build warnings; [usage](tooling/appearance-check/README.md) |

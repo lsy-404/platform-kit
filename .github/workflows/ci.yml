@@ -7,6 +7,7 @@ on:
       - 'ui-tokens-v*'
       - 'toast-v*'
       - 'liquid-glass-v*'
+      - 'non-anthropic-v*'
       - 'appearance-check-v*'
       - 'visual-center-v*'
       - 'model-auth-core-v*'
@@ -84,6 +85,7 @@ jobs:
             ui-tokens-v*) PACKAGE_DIR="platform-kit-ui-tokens"; PACKAGE_LABEL="@platform-kit/ui-tokens" ;;
             toast-v*) PACKAGE_DIR="platform-kit-toast"; PACKAGE_LABEL="@platform-kit/toast" ;;
             liquid-glass-v*) PACKAGE_DIR="platform-kit-liquid-glass"; PACKAGE_LABEL="@platform-kit/liquid-glass" ;;
+            non-anthropic-v*) PACKAGE_DIR="platform-kit-non-anthropic"; PACKAGE_LABEL="@platform-kit/non-anthropic" ;;
             model-auth-core-v*) PACKAGE_DIR="model-auth-core"; PACKAGE_LABEL="@model-auth/core" ;;
             model-auth-providers-v*) PACKAGE_DIR="model-auth-providers"; PACKAGE_LABEL="@model-auth/providers" ;;
             model-auth-vue-v*) PACKAGE_DIR="model-auth-vue"; PACKAGE_LABEL="@model-auth/vue" ;;

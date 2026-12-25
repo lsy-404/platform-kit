@@ -69,6 +69,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
 
+  styles/non-anthropic: {}
+
   styles/toast:
     dependencies:
       vue:

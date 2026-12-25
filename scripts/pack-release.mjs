@@ -10,6 +10,7 @@ const targets = [
   "styles/ui-tokens",
   "styles/toast",
   "styles/liquid-glass",
+  "styles/non-anthropic",
   "tooling/appearance-check",
   "tooling/visual-center",
   "model-auth/packages/core",
