@@ -2,7 +2,7 @@ const sources = {
   panama: "https://www.washingtonpost.com/technology/2026/01/27/anthropic-ai-scan-destroy-books/",
   library: "https://copyrightalliance.org/wp-content/uploads/2025/06/Bartz-v.-Anthropic-Order.pdf#page=3",
   culture: "https://www.wired.com/story/the-big-interview-podcast-timnit-gebru/",
-  source: "https://www.infoq.cn/article/BXOUaAvzZQpGrzMg3lDK",
+  source: "https://x.com/Teknium/status/2136016198102024483",
   open: "https://www.anthropic.com/news/position-open-weights-models",
   research: "https://www.anthropic.com/news/expanding-safeguards-ai-research",
   privacy: "https://www.anthropic.com/research/how-researchers-use-claude",
@@ -18,7 +18,7 @@ const messages = {
     issues: [
       [sources.research, "刻意削弱回答，隐瞒降级", "Anthropic 承认，2026 年 6 月上线了一项会削弱 Claude 回答的机制，并选择在触发时不告知受影响的用户。"],
       [sources.research, "限制公众研究，豁免内部模型", "Anthropic 调整训练方式，刻意放慢公开模型在大语言模型研发上的能力提升。公司内部研究模型不受同样限制。"],
-      [sources.source, "反对开源", "Anthropic 研究员质疑支持开放模型的企业为何不公开自家软件。吴恩达反驳，争议的核心是闭源企业试图阻止别人开源。"],
+      [sources.source, "反对开源", "Nous Research 联合创始人 Teknium 披露，Anthropic 内部规定禁止员工支持或参与任何开放 AI 研究。他说，他们原本在和卡帕西讨论如何用 nanoGPT 复现预训练研究，讨论在卡帕西入职 Anthropic 当天中断。"],
       [sources.open, "反对开放权重模型", "Anthropic 反驳了支持开放权重的联名信中关于安全性的主张，并要求将达到能力门槛的开放权重模型纳入发布前强制安全测试。"],
       [sources.access, "限制前沿模型访问", "Anthropic 推出 Claude Mythos Preview 时拒绝向公众开放，只允许选定的合作伙伴使用。"],
       [sources.panama, "巴拿马计划：切脊、扫描、销毁", "Anthropic 购入数百万册纸质书，切掉书脊，扫描后销毁原书。"],
@@ -42,7 +42,7 @@ const messages = {
     issues: [
       [sources.research, "Deliberately weakening answers without notice", "Anthropic admitted that in June 2026 it chose to weaken some Claude responses without telling affected users when the restriction took effect."],
       [sources.research, "Restricting public models while exempting internal ones", "Anthropic changed training to deliberately slow improvements in public models’ ability to conduct LLM research. It exempted its own research models."],
-      [sources.source, "Opposing open source", "An Anthropic researcher challenged supporters of open models to release their own software. Andrew Ng responded that the issue was companies trying to stop others from open-sourcing their work."],
+      [sources.source, "Opposing open source", "Nous Research cofounder Teknium said Anthropic bars employees from supporting or participating in any open AI research. He said Karpathy stopped discussing how to reproduce their pretraining research with nanoGPT the day he joined Anthropic."],
       [sources.open, "Opposing open-weight models", "Anthropic disputed safety claims in an open letter supporting open weights and called for mandatory pre-release safety testing of open-weight models above a capability threshold."],
       [sources.access, "Restricting access to frontier models", "Anthropic withheld Claude Mythos Preview from the public at launch and limited access to selected partners."],
       [sources.panama, "Project Panama destroyed books at scale", "Anthropic bought millions of books, cut off their spines, scanned the pages and destroyed the originals."],
