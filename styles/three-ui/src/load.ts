@@ -1,4 +1,12 @@
-import { LoadingManager, Mesh, MeshStandardMaterial, Points, PointsMaterial, type Object3D } from "three";
+import {
+  Float32BufferAttribute,
+  LoadingManager,
+  Mesh,
+  MeshStandardMaterial,
+  Points,
+  PointsMaterial,
+  type Object3D,
+} from "three";
 
 export const formats = ["glb", "gltf", "obj", "fbx", "stl", "ply"];
 const suffix = (file: File) => file.name.split(".").pop()?.toLowerCase();
@@ -53,6 +61,13 @@ export async function readModel(files: File[]) {
             ? (await import("three/addons/loaders/STLLoader.js")).STLLoader
             : (await import("three/addons/loaders/PLYLoader.js")).PLYLoader;
         const geometry = new Loader(manager).parse(await file.arrayBuffer());
+        for (const [name, attribute] of Object.entries(geometry.attributes)) {
+          if (attribute.array instanceof Float64Array)
+            geometry.setAttribute(
+              name,
+              new Float32BufferAttribute(attribute.array, attribute.itemSize, attribute.normalized),
+            );
+        }
         const vertexColors = !!geometry.attributes.color;
         if (suffix(file) === "ply" && !geometry.index)
           return new Points(geometry, new PointsMaterial({ vertexColors, size: 2, sizeAttenuation: false }));

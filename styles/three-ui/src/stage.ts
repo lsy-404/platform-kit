@@ -92,13 +92,23 @@ export function stage(host: HTMLElement) {
       disposeModel(model);
       throw Error("模型没有有效的空间范围");
     }
+    if (root) scene.remove(root);
+    scene.add(model);
+    try {
+      draw();
+    } catch (error) {
+      scene.remove(model);
+      disposeModel(model);
+      if (root) scene.add(root);
+      draw();
+      console.error(error);
+      throw Error("图形设备无法显示该模型");
+    }
     if (root) {
       mixer?.stopAllAction();
-      scene.remove(root);
       disposeModel(root);
     }
     root = model;
-    scene.add(root);
     mixer = new T.AnimationMixer(root);
     radius = sphere.radius;
     center = sphere.center;
