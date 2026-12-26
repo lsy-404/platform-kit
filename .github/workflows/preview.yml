@@ -22,6 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @platform-kit/visual-center run build
       - run: pnpm --filter @platform-kit/fluent build
+      - run: pnpm --filter @platform-kit/three-ui build
       - run: pnpm --filter @platform-kit/fluent-preview build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -65,6 +65,7 @@ export const Showcase = defineComponent({
           h("span", { class: "showcase-version" }, `@platform-kit/fluent ${version}`),
         ]),
         h("div", { class: "showcase-titlebar__actions" }, [
+          h("a", { class: "showcase-catalog-link", href: "viewer.html" }, "3D Viewer"),
           h("a", { class: "showcase-catalog-link", href: "catalog.html" }, "Control catalog"),
           h(FluentToggleButton, { "data-testid": "showcase-customize-toggle", "aria-label": "Customize", "aria-controls": "showcase-customize", modelValue: ui.paneOpen, "onUpdate:modelValue": (value: boolean) => { ui.paneOpen = value; } }, () => [tuneGlyph(), h("span", { class: "showcase-customize-label" }, "Customize")]),
         ]),

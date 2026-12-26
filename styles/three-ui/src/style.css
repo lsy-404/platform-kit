@@ -1,0 +1,279 @@
+.tu-theme {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+.tu {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #f6f8fa;
+  color: rgb(25, 44, 53);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  accent-color: rgb(8, 105, 95);
+  container-type: inline-size;
+}
+.tu * {
+  box-sizing: border-box;
+}
+.tu header,
+.tu-actions,
+.tu header strong,
+.tu-tabs,
+.tu-tools,
+.tu-colors,
+.tu-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tu header {
+  justify-content: space-between;
+  padding: 13px 20px;
+  gap: 14px;
+  background: white;
+  border-bottom: 1px solid #dde4e8;
+  flex-wrap: wrap;
+}
+.tu header strong {
+  font-size: 17px;
+}
+.tu i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: white;
+  background: linear-gradient(145deg, rgb(38, 156, 143), rgb(3, 89, 83));
+  font: 26px/1 system-ui;
+}
+.tu main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.tu-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  isolation: isolate;
+}
+.tu [data-bg="0"] {
+  background: radial-gradient(ellipse at 48% 37%, #f7fafb, #d4dee5);
+}
+.tu [data-bg="1"] {
+  background: #f8f1e5;
+}
+.tu [data-bg="2"] {
+  background: rgb(32, 47, 65);
+  color: #fff;
+}
+.tu [data-bg="3"] {
+  background: #d5e9df;
+}
+.tu-surface {
+  position: absolute;
+  inset: 0;
+}
+.tu canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.tu canvas:active {
+  cursor: grabbing;
+}
+.tu-info {
+  position: absolute;
+  left: 22px;
+  top: 20px;
+  max-width: 80%;
+  pointer-events: none;
+}
+.tu-info b,
+.tu-info small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tu-info b {
+  font-size: 16px;
+}
+.tu small,
+.tu footer {
+  font-size: 12px;
+  opacity: 0.78;
+}
+.tu-tabs {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #e9eef0;
+  color: rgb(48, 68, 75);
+}
+.tu-tabs button,
+.tu-alert button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 6px 14px;
+  cursor: pointer;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex: 1;
+}
+.tu-tabs button:hover {
+  background: #ffffff90;
+}
+.tu-tabs [aria-pressed="true"] {
+  background: white;
+  color: rgb(0, 99, 88);
+  box-shadow: 0 1px 4px rgba(32, 55, 68, 0.1451);
+  font-weight: 600;
+}
+.tu-tools,
+.tu-hint,
+.tu-alert,
+.tu-empty {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.tu-tools {
+  bottom: 46px;
+  background: #fffffff0;
+  padding: 6px;
+  border-radius: 13px;
+  box-shadow:
+    0 5px 25px rgba(22, 45, 65, 0.1294),
+    0 1px 2px rgba(22, 45, 65, 0.102);
+}
+.tu-tools .tu-tabs {
+  background: transparent;
+}
+.tu-tools .tu-tabs button:hover {
+  background: #e3f2ef;
+}
+.tu-hint {
+  bottom: 15px;
+  pointer-events: none;
+}
+.tu-empty,
+.tu-alert {
+  top: 43%;
+  text-align: center;
+}
+.tu-alert {
+  background: #fff;
+  color: rgb(141, 50, 18);
+  white-space: normal;
+  padding: 12px 20px;
+  border-radius: 10px;
+  max-width: 92%;
+  overflow-wrap: anywhere;
+}
+.tu aside {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 294px;
+  padding: 24px;
+  overflow: auto;
+  border-left: 1px solid #dce4e8;
+  background: #fbfcfd;
+}
+.tu aside > div,
+.tu-motion {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tu h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.tu hr {
+  border: none;
+  border-top: 1px solid #dde5e9;
+  width: 100%;
+  margin: 4px 0;
+}
+.tu-colors button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(22, 45, 65, 0.1216);
+  border-radius: 50%;
+  cursor: pointer;
+  margin: 3px;
+}
+.tu-colors [aria-pressed="true"] {
+  outline: 2px solid rgb(8, 105, 95);
+  outline-offset: 2px;
+}
+.tu-part {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tu select,
+.tu input[type="search"] {
+  font: inherit;
+  color: inherit;
+  padding: 7px;
+  border: 1px solid #c7d2d9;
+  border-radius: 6px;
+  background: white;
+}
+.tu footer {
+  margin-top: auto;
+  line-height: 1.9;
+  color: rgb(66, 89, 99);
+}
+@container (max-width:800px) {
+  .tu header {
+    padding: 8px;
+    gap: 6px;
+    justify-content: space-around;
+  }
+  .tu main {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .tu aside {
+    width: 100%;
+    min-height: 180px;
+    max-height: 35%;
+    padding: 16px;
+    border: 0;
+  }
+  .tu-stage {
+    min-height: 340px;
+  }
+  .tu-tabs button {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .tu-actions {
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .tu-tools {
+    gap: 2px;
+    padding: 3px;
+    bottom: 34px;
+  }
+  .tu-hint {
+    bottom: 8px;
+  }
+  .tu-info {
+    left: 12px;
+    top: 8px;
+  }
+}

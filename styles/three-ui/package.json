@@ -1,0 +1,30 @@
+{
+  "name": "@platform-kit/three-ui",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "SEE LICENSE IN dist/LICENSE",
+  "files": [
+    "dist",
+    "src/style.css",
+    "NOTICE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./src/style.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('../../LICENSE','dist/LICENSE')\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@platform-kit/fluent": "workspace:^",
+    "three": "^0.188.0",
+    "@types/three": "^0.188.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

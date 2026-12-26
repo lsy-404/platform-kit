@@ -7,6 +7,7 @@ Apache-2.0 under Responsible Source theme and public AI access packages, distrib
 | Package | Contents |
 | --- | --- |
 | `@platform-kit/fluent` | Native Fluent themes, Vue controls, navigation and overlays; [usage](styles/fluent/README.md), [preview](https://lsy-404.github.io/platform-kit/) |
+| `@platform-kit/three-ui` | Vue 3D model viewer with Fluent controls, parts, animations and morph targets. [Usage](styles/three-ui/README.md) · [Preview](https://lsy-404.github.io/platform-kit/viewer.html) |
 | `@platform-kit/visual-center` | Background-aware pixel/SVG centroid estimates; [usage](tooling/visual-center/README.md) |
 | `@platform-kit/ui-tokens` | Lightweight CSS theme variables |
 | `@platform-kit/non-anthropic` | Bilingual acknowledgment before Claude authorization; [usage](styles/non-anthropic/README.md) |
