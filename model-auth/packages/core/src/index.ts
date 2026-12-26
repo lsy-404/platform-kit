@@ -1281,7 +1281,7 @@ export function gatewaySourceUsage(
       status: !known ? "unknown" : window.remainingPercent === 0 ? "exhausted" : "known",
       usedRatio: usedPercent === null ? null : usedPercent / 100,
       reliability: "high",
-      kind: usageWindowKind(windowSeconds),
+      kind: windowSeconds === null && /(?:^|:)monthly$/.test(window.id) ? "monthly" : usageWindowKind(windowSeconds),
       usedPercent,
       remainingPercent: known ? window.remainingPercent : null,
       resetAt: window.resetsAt,

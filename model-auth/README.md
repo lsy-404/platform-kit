@@ -15,7 +15,7 @@ pnpm --dir model-auth test:packages
 
 The pack command writes local artifacts to `model-auth/release/`:
 
-- `model-auth-core-0.20.0.tgz`
+- `model-auth-core-0.20.1.tgz`
 - `model-auth-providers-0.40.0.tgz`
 - `model-auth-vue-0.20.0.tgz`
 
