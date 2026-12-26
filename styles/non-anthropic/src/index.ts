@@ -70,14 +70,18 @@ export function acknowledgementError(form: Pick<FormData, "get">): string | unde
 
 export const nonAnthropicNotice: string = `
 <style>
-.non-anthropic ul{padding-left:1.25rem}
+.non-anthropic ul{padding-inline-start:1.25rem}
 .non-anthropic li{margin:.6rem 0}
-.non-anthropic a{color:#164694;font-weight:600}
-.non-anthropic blockquote{margin:.6rem 0;padding:.8rem;background:#eef4ff;color:#182638}
-.non-anthropic textarea{display:block;box-sizing:border-box;width:100%;height:9rem;resize:none;font:inherit;padding:.6rem;overflow:auto}
-.non-anthropic output{display:block;font-size:.9rem;min-height:1.6em;margin:.25rem 0}
-.non-anthropic button{font:inherit;padding:.5rem 1rem;background:#164694;color:white;border:2px solid #164694;cursor:pointer}
-.non-anthropic button:disabled{opacity:.55;cursor:not-allowed}
+.non-anthropic li::marker{color:var(--fluent-muted,currentColor)}
+.non-anthropic a{color:var(--fluent-accent-link,#164694);font-weight:600;text-underline-offset:.15em}
+.non-anthropic blockquote{margin:.6rem 0;padding:.8rem;background:var(--fluent-selection,#eef4ff);color:var(--fluent-text,#182638);border-inline-start:3px solid var(--fluent-accent,#164694);border-radius:var(--fluent-radius,0)}
+.non-anthropic textarea.fluent-field__input{display:block;box-sizing:border-box;width:100%;height:9rem;resize:none;overflow:auto}
+.non-anthropic output{display:block;font-size:.9em;color:var(--fluent-muted,inherit);min-height:1.6em;margin:.25rem 0}
+@layer non-anthropic-base {
+  .non-anthropic textarea{font:inherit;padding:.6rem}
+  .non-anthropic button{font:inherit;padding:.5rem 1rem;background:#164694;color:white;border:2px solid #164694;cursor:pointer}
+  .non-anthropic button:disabled{opacity:.55;cursor:not-allowed}
+}
 </style>
 <section class="non-anthropic">
   <h1></h1>
@@ -85,10 +89,10 @@ export const nonAnthropicNotice: string = `
   <label for="statement"></label>
   <blockquote id="example"></blockquote>
   <input type="hidden" name="language">
-  <textarea id="statement" name="statement" disabled required aria-describedby="example notice-status"
+  <textarea class="fluent-field__input" id="statement" name="statement" disabled required aria-describedby="example notice-status"
     autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
   <output id="notice-status" for="statement" aria-live="polite"></output>
-  <button type="button" disabled></button>
+  <button class="fluent-button fluent-button--primary" type="button" disabled></button>
   <noscript>请启用 JavaScript 后继续。 Enable JavaScript to continue.</noscript>
 </section>
 <script>
