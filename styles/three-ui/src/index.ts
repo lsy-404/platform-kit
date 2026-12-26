@@ -1,11 +1,12 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, type PropType } from "vue";
 import { FluentButton, FluentSlider, FluentSwitch, FluentTheme } from "@platform-kit/fluent/vue";
-import { Vector3, type Mesh, type Object3D } from "three";
-import { readModel, formats, disposeModel } from "./load.js";
+import { Vector3, type Mesh } from "three";
+import { disposeModel } from "./load.js";
 import { stage } from "./stage.js";
 
-export { readModel, formats, disposeModel };
-type Model = { name: string; root: Object3D };
+export { readModel, formats, disposeModel } from "./load.js";
+import { readAssembly, useAssembly, type Model, type Preset } from "./assembly.js";
+export { readAssembly, type Model, type PartGroup, type Preset } from "./assembly.js";
 const views: Record<string, number[]> = {
   斜视: [0.55, 0.34, 1],
   正面: [0, 0, 1],
@@ -22,25 +23,21 @@ function save(href: string, name: string) {
 export const ModelViewer = defineComponent({
   name: "ModelViewer",
   props: { sample: Function as PropType<() => Model> },
-  setup(props, { expose }) {
+  setup(props, { expose, slots }) {
     const surface = ref<HTMLElement>(),
       picker = ref<HTMLInputElement>();
     const model = shallowRef<Model>();
     const error = ref(""),
       busy = ref(false),
-      layout = ref("工作台"),
+      layout = ref("搭配"),
       mode = ref("材质");
     const spin = ref(false),
       grid = ref(true),
       light = ref(100),
       playing = ref(false),
       clip = ref(0);
-    const hidden = ref(new Set<number>()),
-      search = ref(""),
-      background = ref(0);
-    const parts = shallowRef<Object3D[]>([]),
-      triangles = ref(0),
-      vertices = ref(0);
+    const background = ref(0);
+    const kit = useAssembly((reset) => view?.frameVisible(reset));
     type Target = { values: number[]; index: number; initial: number };
     const morphs = shallowRef(new Map<string, Target[]>());
     const shapeSearch = ref(""),
@@ -63,22 +60,13 @@ export const ModelViewer = defineComponent({
       model.value = next;
       playing.value = false;
       clip.value = 0;
-      hidden.value.clear();
-      search.value = shapeSearch.value = error.value = "";
+      kit.init(next);
+      shapeSearch.value = error.value = "";
       page.value = 0;
-      const list: Object3D[] = [];
+
       const keys = new Map<string, Target[]>();
-      let faces = 0,
-        points = 0;
       next.root.traverse((node) => {
         const mesh = node as Mesh;
-        if (mesh.geometry) {
-          list.push(node);
-          const count = mesh.geometry.attributes.position?.count ?? 0;
-          points += count;
-          if (mesh.isMesh) faces += Math.floor((mesh.geometry.index?.count ?? count) / 3);
-          if (!node.visible) hidden.value.add(node.id);
-        }
         for (const [name, index] of Object.entries(mesh.morphTargetDictionary ?? {}))
           if (mesh.morphTargetInfluences) {
             const values = mesh.morphTargetInfluences;
@@ -87,10 +75,8 @@ export const ModelViewer = defineComponent({
             keys.set(name, targets);
           }
       });
-      parts.value = list;
+
       morphs.value = keys;
-      triangles.value = faces;
-      vertices.value = points;
     }
     async function run(job: () => Promise<void>) {
       if (busy.value || !view) return;
@@ -104,7 +90,7 @@ export const ModelViewer = defineComponent({
         busy.value = false;
       }
     }
-    const open = (files: File[]) => run(async () => show(await readModel(files)));
+    const open = (files: File[]) => run(async () => show(await readAssembly(files)));
     expose({ open });
     onMounted(() => {
       try {
@@ -157,6 +143,110 @@ export const ModelViewer = defineComponent({
         "onUpdate:modelValue": set,
       });
     }
+    function panel() {
+      const { groups, selected, presets, custom, editing, draft, query } = kit;
+      const saved = [...presets.value, ...custom.value];
+      function store(list: Preset[]) {
+        try {
+          kit.persist(list);
+        } catch {
+          error.value = "浏览器不允许保存预设";
+        }
+      }
+      const choice = (preset: Preset) =>
+        h(
+          "button",
+          {
+            key: preset.name,
+            "aria-pressed":
+              preset.selected.length === selected.value.size &&
+              preset.selected.every((v) => selected.value.has(v)),
+            onClick: () => kit.apply(preset.selected),
+          },
+          [model.value?.presets && slots.preset?.({ preset }), preset.name],
+        );
+      const search = query.value.toLowerCase();
+      const many = groups.value.reduce((n, g) => n + g.items.length, 0) > 16;
+      return h("div", { class: "tu-kit" }, [
+        h("div", { class: "tu-row" }, [
+          h("h3", "预设"),
+          button("另存", () => (editing.value = true), false, !selected.value.size),
+        ]),
+        h("div", { class: "tu-options tu-presets" }, presets.value.map(choice)),
+        ...custom.value.map((preset) =>
+          h("div", { class: "tu-options tu-saved", key: preset.name }, [
+            choice(preset),
+            h(
+              "button",
+              {
+                "aria-label": "删除 " + preset.name,
+                onClick: () => store(custom.value.filter((p) => p !== preset)),
+              },
+              "×",
+            ),
+          ]),
+        ),
+        editing.value &&
+          h(
+            "form",
+            {
+              class: "tu-row",
+              onSubmit: (e: Event) => {
+                e.preventDefault();
+                const name = draft.value.trim();
+                if (!name || !selected.value.size) return;
+                if (saved.some((p) => p.name === name)) {
+                  error.value = "预设名称已存在";
+                  return;
+                }
+                store([...custom.value, { name, selected: [...selected.value] }]);
+              },
+            },
+            [
+              h("input", {
+                type: "text",
+                placeholder: "预设名称",
+                maxlength: 32,
+                value: draft.value,
+                onInput: (e: Event) => (draft.value = (e.target as HTMLInputElement).value),
+              }),
+              h("button", { type: "submit" }, "保存"),
+              h("button", { type: "button", onClick: () => (editing.value = false) }, "取消"),
+            ],
+          ),
+        h("hr"),
+        many &&
+          h("input", {
+            type: "search",
+            placeholder: "搜索组件",
+            value: query.value,
+            onInput: (e: Event) => (query.value = (e.target as HTMLInputElement).value),
+          }),
+        ...groups.value.map((group) => {
+          const items = group.items.filter((item) => item.label.toLowerCase().includes(search));
+          return items.length
+            ? h("section", { key: group.label }, [
+                h("h3", group.label),
+                h(
+                  "div",
+                  { class: ["tu-options", many && "tu-list"] },
+                  items.map((item) =>
+                    h(
+                      "button",
+                      {
+                        key: item.label,
+                        "aria-pressed": selected.value.has(item.label),
+                        onClick: () => kit.toggle(group, item.label),
+                      },
+                      [item.color && h("span", { style: { background: item.color } }), item.label],
+                    ),
+                  ),
+                ),
+              ])
+            : null;
+        }),
+      ]);
+    }
     const pick = () => picker.value?.click();
     return () =>
       h(
@@ -170,7 +260,7 @@ export const ModelViewer = defineComponent({
           const pages = Math.ceil(filtered.length / pageSize);
           const clips = current?.root.animations ?? [];
           const focus = layout.value === "沉浸";
-          const structure = layout.value === "结构";
+          const assembly = layout.value === "搭配";
           return h(
             "div",
             {
@@ -194,46 +284,26 @@ export const ModelViewer = defineComponent({
                 },
               }),
               h("header", [
-                h("strong", [h("i", "◇"), "3D 预览"]),
-                tabs(["工作台", "结构", "沉浸"], layout.value, (v) => (layout.value = v)),
+                h("strong", { title: current?.name }, [h("i", "◇"), current?.name ?? "3D 预览"]),
+                tabs(["搭配", "视图", "沉浸"], layout.value, (v) => (layout.value = v)),
                 h("div", { class: "tu-actions" }, [
                   props.sample && button("示例", () => show(props.sample!()), false, busy.value || !view),
                   button("打开模型", pick, true, busy.value),
                   button("截图", () => save(view!.capture(), "preview.png"), false, !current),
-                  button(
-                    "导出 GLB",
-                    exportModel,
-                    false,
-                    !current || busy.value || hidden.value.size === parts.value.length,
-                  ),
+                  button("导出 GLB", exportModel, false, !current || busy.value || !kit.selected.value.size),
                 ]),
               ]),
               h("main", [
                 h("section", { class: "tu-stage", "data-bg": background.value }, [
                   h("div", { ref: surface, class: "tu-surface" }),
-                  h("div", { class: "tu-info" }, [
-                    h("b", current?.name ?? "本地文件"),
-                    h(
-                      "small",
-                      current
-                        ? vertices.value.toLocaleString() +
-                            " 顶点　" +
-                            triangles.value.toLocaleString() +
-                            " 三角面"
-                        : formats.join(" · ").toUpperCase(),
-                    ),
-                  ]),
                   !current &&
                     !error.value &&
-                    h("div", { class: "tu-empty" }, [
-                      button("选择模型", pick, true),
-                      h("p", "拖入模型和关联文件"),
-                    ]),
+                    h("div", { class: "tu-empty" }, [button("选择模型", pick, true)]),
                   h("div", { class: "tu-tools" }, [
                     tabs(Object.keys(views), "", (v) => view?.fit(new Vector3(...views[v]!))),
                     button("居中", () => view?.fit()),
                   ]),
-                  h("small", { class: "tu-hint" }, "拖动旋转　·　右键平移　·　滚轮缩放"),
+
                   (busy.value || error.value) &&
                     h("div", { class: "tu-alert", role: "status" }, [
                       busy.value ? "处理中…" : error.value,
@@ -242,42 +312,9 @@ export const ModelViewer = defineComponent({
                 ]),
                 !focus &&
                   h("aside", [
-                    structure
-                      ? h("div", [
-                          h("h3", "模型部件 · " + parts.value.length),
-                          h("input", {
-                            type: "search",
-                            placeholder: "搜索部件",
-                            value: search.value,
-                            onInput: (e: Event) => (search.value = (e.target as HTMLInputElement).value),
-                          }),
-                          button("全部显示", () => {
-                            parts.value.forEach((n) => (n.visible = true));
-                            hidden.value.clear();
-                            view?.draw();
-                          }),
-                          ...parts.value.map((node, i) => {
-                            const label = node.name || "部件 " + (i + 1);
-                            return (
-                              label.toLowerCase().includes(search.value.toLowerCase()) &&
-                              h("label", { class: "tu-part", key: node.id }, [
-                                h("input", {
-                                  type: "checkbox",
-                                  checked: !hidden.value.has(node.id),
-                                  onChange: () => {
-                                    node.visible = !node.visible;
-                                    if (node.visible) hidden.value.delete(node.id);
-                                    else hidden.value.add(node.id);
-                                    view?.draw();
-                                  },
-                                }),
-                                label,
-                              ])
-                            );
-                          }),
-                        ])
+                    assembly
+                      ? panel()
                       : h("div", [
-                          h("h3", "视口"),
                           tabs(["材质", "白模", "线框"], mode.value, (v) => {
                             mode.value = v;
                             view?.mode(v);
@@ -364,11 +401,6 @@ export const ModelViewer = defineComponent({
                                 }),
                             ]),
                         ]),
-                    h("footer", [
-                      "拖入 " + formats.join(" / ").toUpperCase(),
-                      h("br"),
-                      "请同时选择贴图、BIN 或 MTL 文件",
-                    ]),
                   ]),
               ]),
             ],

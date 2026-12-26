@@ -16,6 +16,32 @@ import '@platform-kit/three-ui/style.css'
 
 The viewer requires WebGL 2. Pass an optional `sample` factory returning a fresh `{ name, root }` with a Three.js Object3D. The viewer owns this tree and disposes it on replacement or unmount. A template ref exposes `open(files: File[])`. For a custom host, `readModel(files)` returns the same model shape. Release its resources with `disposeModel(root)`.
 
-Select one GLB, glTF, OBJ, FBX, STL or PLY together with its local textures, BIN and optional OBJ material library. Use unique filenames. External resources are resolved by basename from the selection. Meshopt is supported. Draco and KTX2 require conversion before import. PLY without face indices displays as points.
+Select one or more GLB, glTF, OBJ, FBX, STL or PLY together with its local textures, BIN and optional OBJ material library. Use unique filenames. External resources are resolved by basename from the selection. Meshopt is supported. Draco and KTX2 require conversion before import. PLY without face indices displays as points.
 
-The workspace links identically named morphs across meshes. Animation tracks can override manual adjustments. Structure controls visibility per drawable. PNG captures the WebGL canvas with a transparent background. GLB exports visible geometry and supported animation tracks, excluding the viewer grid, environment and display overrides. Format conversion can lose source-specific materials and rig behavior.
+The workspace links identically named morphs across meshes. Animation tracks can override manual adjustments. The assembly panel controls visibility per drawable or file. PNG captures the WebGL canvas with a transparent background. GLB exports visible geometry and supported animation tracks, excluding the viewer grid, environment and display overrides. Format conversion can lose source-specific materials and rig behavior.
+
+## Assemblies
+
+`readAssembly(files)` loads multiple models in their authored coordinate systems. Each file becomes a toggle. Use matching OBJ and MTL stems when selecting several material libraries. Independent files retain their own rigs. Animation playback is available for a single animated model.
+
+For curated combinations, return a `Model` from the sample factory. Keep item labels unique across groups. Each item references one or more nodes in the same root. Leave common geometry outside the groups. The first preset opens by default.
+
+```ts
+const model: Model = {
+  name: "Studio",
+  root,
+  groups: [
+    { label: "Lens", exclusive: true, items: [
+      { label: "Wide", nodes: [wide] },
+      { label: "Prime", nodes: [prime] }
+    ] },
+    { label: "Accessories", items: [{ label: "Grip", nodes: [grip] }] }
+  ],
+  presets: [
+    { name: "Travel", selected: ["Wide"] },
+    { name: "Portrait", selected: ["Prime", "Grip"] }
+  ]
+}
+```
+
+Saved presets contain part selections in browser local storage, scoped by model name and item labels. Reopen the same files to access them. GLB export includes the visible combination.

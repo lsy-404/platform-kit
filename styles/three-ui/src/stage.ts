@@ -85,6 +85,28 @@ export function stage(host: HTMLElement) {
     playing = false;
     draw();
   }
+  function frameVisible(reset: boolean) {
+    if (!root) return;
+    const bounds = new T.Box3(),
+      local = new T.Box3();
+    root.updateMatrixWorld(true);
+    root.traverseVisible((node) => {
+      const mesh = node as T.Mesh;
+      if (!mesh.geometry) return;
+      const source = mesh instanceof T.SkinnedMesh || mesh instanceof T.InstancedMesh ? mesh : mesh.geometry;
+      if (!source.boundingBox) source.computeBoundingBox();
+      if (source.boundingBox) bounds.union(local.copy(source.boundingBox).applyMatrix4(mesh.matrixWorld));
+    });
+    const sphere = bounds.getBoundingSphere(new T.Sphere());
+    if (sphere.radius > 0 && Number.isFinite(sphere.radius)) {
+      radius = sphere.radius;
+      center = sphere.center;
+      grid.scale.setScalar(radius);
+      grid.position.set(center.x, bounds.min.y - radius * 0.01, center.z);
+      if (reset) return fit();
+    }
+    draw();
+  }
   function set(model: T.Object3D) {
     const box = new T.Box3().setFromObject(model, true);
     const sphere = box.getBoundingSphere(new T.Sphere());
@@ -119,6 +141,7 @@ export function stage(host: HTMLElement) {
   }
   return {
     set,
+    frameVisible,
     draw,
     fit,
     clip,
