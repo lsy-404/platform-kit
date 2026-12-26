@@ -1,0 +1,138 @@
+.tu-studio {
+  height: 100dvh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  color: var(--fluent-text);
+  background: var(--fluent-surface);
+  --fluent-accent: rgb(8, 105, 95);
+  --tu-line: rgb(218, 226, 232);
+  accent-color: var(--fluent-accent);
+}
+.tu-studio * {
+  box-sizing: border-box;
+}
+.tu-studio [hidden] {
+  display: none !important;
+}
+.tu-bar,
+.tu-bar nav,
+.tu-actions-host,
+.tu-camera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tu-bar {
+  padding: 10px 18px;
+  background: white;
+  border-bottom: 1px solid var(--tu-line);
+  justify-content: space-between;
+}
+.tu-bar h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.tu-bar nav {
+  gap: 3px;
+  background: rgb(233, 238, 240);
+  padding: 3px;
+  border-radius: 9px;
+}
+.tu-bar nav button {
+  font: inherit;
+  padding: 5px 15px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+}
+.tu-bar nav button[aria-pressed="true"] {
+  background: white;
+  color: var(--fluent-accent);
+  box-shadow: 0 1px 4px rgba(32, 55, 68, 0.14);
+  font-weight: 600;
+}
+.tu-bar nav button:hover {
+  color: var(--fluent-accent);
+}
+.tu-workspace {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.tu-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: radial-gradient(ellipse at 48% 37%, rgb(247, 250, 251), rgb(212, 222, 229));
+}
+.tu-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.tu-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.tu-camera {
+  justify-content: center;
+  align-self: center;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+  margin: 6px 10px 18px;
+  padding: 6px;
+  box-shadow: 0 5px 25px rgba(22, 45, 65, 0.13);
+}
+.tu-panel {
+  width: var(--tu-panel-width, 340px);
+  max-width: 46vw;
+  overflow: auto;
+  background: rgb(251, 252, 253);
+  border-left: 1px solid var(--tu-line);
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .tu-workspace {
+    flex-direction: column;
+  }
+  .tu-panel {
+    width: 100%;
+    max-width: none;
+    height: 40%;
+    border-left: 0;
+    border-top: 1px solid var(--tu-line);
+  }
+  .tu-camera {
+    margin: 3px 6px 7px;
+    gap: 3px;
+  }
+}
+@media (max-width: 940px) {
+  .tu-bar {
+    padding: 6px 9px;
+    gap: 5px;
+    justify-content: space-around;
+  }
+  .tu-bar h1 {
+    font-size: 15px;
+  }
+  .tu-bar nav button {
+    padding: 4px 9px;
+    font-size: 13px;
+  }
+}

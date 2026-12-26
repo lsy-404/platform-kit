@@ -1,17 +1,14 @@
 import * as T from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createViewport } from "./host.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { disposeModel } from "./load.js";
 
 export function stage(host: HTMLElement) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  const viewport = createViewport(host);
+  const { renderer, scene, camera, controls } = viewport;
   renderer.toneMapping = T.NeutralToneMapping;
   renderer.toneMappingExposure = 0.79;
   const canvas = renderer.domElement;
-  host.append(canvas);
-  const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(34);
-  const controls = new OrbitControls(camera, canvas);
   const grid = new T.GridHelper(16, 40, 0xa2b0ba, 0xb6c2ca);
   grid.material.transparent = true;
   grid.material.opacity = 0.35;
@@ -47,13 +44,7 @@ export function stage(host: HTMLElement) {
     draw();
   }
   function resize() {
-    const w = host.clientWidth,
-      h = host.clientHeight;
-    if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    fit();
+    if (viewport.resize()) fit();
   }
   camera.position.set(0.55, 0.34, 1);
   const observer = new ResizeObserver(resize);
@@ -174,14 +165,13 @@ export function stage(host: HTMLElement) {
     destroy() {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      controls.dispose();
+
       if (root) disposeModel(root);
       grid.dispose();
       env.dispose();
       wire.dispose();
       clay.dispose();
-      renderer.dispose();
-      canvas.remove();
+      viewport.dispose();
     },
   };
 }

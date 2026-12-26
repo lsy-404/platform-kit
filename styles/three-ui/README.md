@@ -45,3 +45,23 @@ const model: Model = {
 ```
 
 Saved presets contain part selections in browser local storage, scoped by model name and item labels. Reopen the same files to access them. GLB export includes the visible combination.
+
+## Custom character previews
+
+Import `createViewport` and `mountStudio` from `@platform-kit/three-ui/host`. Include `@platform-kit/three-ui/host.css` once. The host entry uses Three.js and DOM nodes. The CSS includes Fluent tokens.
+
+```ts
+const studio = mountStudio({
+  root, title: 'Studio', stage, toolbar, tools,
+  panels: [{ label: 'Parts', content: parts }, { label: 'Pose', content: pose }]
+})
+const viewport = createViewport(stage, { fov: 32, near: 0.01, far: 100 })
+const { scene, camera, renderer, controls } = viewport
+const observer = new ResizeObserver(() => {
+  if (viewport.resize()) renderer.render(scene, camera)
+})
+observer.observe(stage)
+studio.select('Pose')
+```
+
+Pass an empty root and existing elements. The host moves these elements into a responsive workspace. It adds a focus mode and returns a title element and a panel selector. Use unique panel labels and reserve 沉浸 for focus mode. The project owns scene assets, lighting, presets, animation, and rendering. On teardown, disconnect the observer, release model resources, and call `viewport.dispose()` followed by `studio.dispose()`.
